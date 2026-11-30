@@ -212,6 +212,7 @@ h1 { margin: 0 0 18px; font-size: clamp(34px, 5.6vw, 58px); line-height: 1.14; l
 .pill.ok { color: var(--accent); background: var(--accent-soft); border: 1px solid rgba(61, 227, 168, 0.32); }
 .pill.warn { color: var(--warn); background: var(--warn-soft); border: 1px solid rgba(255, 196, 107, 0.3); }
 .pill.err { color: var(--err); background: var(--err-soft); border: 1px solid rgba(255, 128, 128, 0.3); }
+.pill.neutral { color: var(--muted); background: rgba(255, 255, 255, 0.05); border: 1px solid var(--line); }
 
 .mini-btn {
   padding: 5px 11px; border-radius: 9px; font-size: 12.5px; cursor: pointer;
@@ -279,6 +280,11 @@ h1 { margin: 0 0 18px; font-size: clamp(34px, 5.6vw, 58px); line-height: 1.14; l
 }
 .alt-chip:hover { color: var(--ink); border-color: var(--line-strong); background: rgba(255, 255, 255, 0.04); }
 .alt-chip.active { color: var(--accent); border-color: rgba(61, 227, 168, 0.45); background: var(--accent-soft); }
+.alt-ord {
+  display: inline-block; margin-left: 5px; padding: 0 5px; border-radius: 5px;
+  font-family: var(--font-ui); font-size: 10px; color: var(--muted);
+  background: rgba(255, 255, 255, 0.07); vertical-align: 1px;
+}
 
 /* warning note inside card */
 .fict-note {
@@ -287,6 +293,12 @@ h1 { margin: 0 0 18px; font-size: clamp(34px, 5.6vw, 58px); line-height: 1.14; l
   color: #f2c887; font-size: 12.8px; line-height: 1.6;
 }
 .fict-note b { color: var(--warn); }
+.reorder-note {
+  margin-top: 12px; padding: 10px 14px; border-radius: 12px;
+  border: 1px dashed rgba(119, 176, 255, 0.35); background: rgba(119, 176, 255, 0.07);
+  color: #a9c6ee; font-size: 12.8px; line-height: 1.6;
+}
+.reorder-note b { color: #d8e8ff; font-family: var(--font-mono); font-weight: 600; }
 
 /* summary bar */
 .summary-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 14px; padding: 0 6px; color: var(--muted); font-size: 13px; }

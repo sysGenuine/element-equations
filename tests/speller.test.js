@@ -1,4 +1,4 @@
-/* Node smoke tests for the element speller. Run: node tests/speller.test.js */
+/* Node tests for the element speller (order-free + ordered detection). */
 const path = require("path");
 const chem = require(path.join(__dirname, "..", "assets", "elements.js"));
 const Speller = require(path.join(__dirname, "..", "assets", "speller.js"));
@@ -9,83 +9,125 @@ function check(name, cond, extra) {
   if (cond) { pass++; console.log("  ok   " + name); }
   else { fail++; console.log("  FAIL " + name + (extra ? "  -> " + extra : "")); }
 }
-function eqTextOf(r) { return r.ok ? sp.eqText(r.solution) : "(none)"; }
+function eqOf(r) { return r.ok ? sp.eqText(r.best) : "(none)"; }
+function names(r) { return r.best.groups.map(function (g) { return g.count + "*" + g.el.sym; }).join("+"); }
+function multiset(word) {
+  var m = {};
+  for (var i = 0; i < word.length; i++) m[word[i]] = (m[word[i]] || 0) + 1;
+  return JSON.stringify(Object.keys(m).sort().map(function (k) { return k + m[k]; }));
+}
 
-console.log("== basic real-element words ==");
+console.log("== ordered words ==");
 let r = sp.solve("banana");
 check("banana ok", r.ok);
 check("banana all real", r.allReal);
-check("banana equation", eqTextOf(r) === "Ba + 2Na \u2192 banana", eqTextOf(r));
-check("banana formula", sp.formula(r.solution) === "BaNa\u2082", sp.formula(r.solution));
-check("banana mass close", Math.abs(r.solution.mass - 137.33 - 2 * 22.99) < 0.2, String(r.solution.mass));
+check("banana equation", eqOf(r) === "Ba + 2Na \u2192 banana", eqOf(r));
+check("banana ordered", r.best.ordered === true);
+check("banana formula", sp.formula(r.best) === "BaNa\u2082", sp.formula(r.best));
+check("banana mass", Math.abs(r.best.mass - 183.31) < 0.1, String(r.best.mass));
 
 r = sp.solve("cat");
-check("cat = C + At", eqTextOf(r) === "C + At \u2192 cat", eqTextOf(r));
+check("cat = C + At", eqOf(r) === "C + At \u2192 cat", eqOf(r));
+check("cat ordered", r.best.ordered === true);
 
 r = sp.solve("no");
-check("no prefers No", eqTextOf(r) === "No \u2192 no", eqTextOf(r));
-check("no has alternative N + O", r.solutions.some(function (s) {
-  return s.groups.map(function (g) { return g.el.sym; }).join("+") === "N+O";
-}));
-
+check("no prefers single token No", eqOf(r) === "No \u2192 no", eqOf(r));
 r = sp.solve("co");
-check("co prefers Co", eqTextOf(r) === "Co \u2192 co", eqTextOf(r));
-
-r = sp.solve("xenon");
-check("xenon all real", r.ok && r.allReal, eqTextOf(r));
-
-r = sp.solve("BaNa");
-check("uppercase input handled", r.ok && sp.eqText(r.solution) === "Ba + Na \u2192 BaNa", eqTextOf(r));
-
-console.log("== fictional fallback ==");
-r = sp.solve("coffee");
-check("coffee completes", r.ok);
-check("coffee uses 1 fictional", r.fictionalCount === 1, String(r.fictionalCount));
-check("coffee equation", eqTextOf(r) === "Co + F + Fe + E* \u2192 coffee", eqTextOf(r));
-
-r = sp.solve("the");
-check("the = Th + E*", eqTextOf(r) === "Th + E* \u2192 the", eqTextOf(r));
-
-r = sp.solve("dog");
-check("dog = D* + Og", eqTextOf(r) === "D* + Og \u2192 dog", eqTextOf(r));
-
-r = sp.solve("hello");
-check("hello completes", r.ok && r.fictionalCount === 2, eqTextOf(r));
+check("co prefers Co", eqOf(r) === "Co \u2192 co", eqOf(r));
 
 r = sp.solve("jazz");
-check("jazz completes with J*/A*/Z*", r.ok && r.fictionalCount >= 2, eqTextOf(r));
+check("jazz ordered", r.ok && r.best.ordered === true);
+check("jazz needs fiction", r.fictionalCount === 4, String(r.fictionalCount));
+check("jazz equation", eqOf(r) === "J* + A* + 2Z* \u2192 jazz", eqOf(r));
+
+r = sp.solve("hello");
+check("hello fictional 2", r.fictionalCount === 2, String(r.fictionalCount));
+check("hello ordered", r.best.ordered === true);
+check("hello equation", eqOf(r) === "He + 2L* + O \u2192 hello", eqOf(r));
+
+console.log("== order-free words (letters rearranged) ==");
+r = sp.solve("coffee");
+check("coffee ok", r.ok);
+check("coffee all real", r.allReal, "fic=" + r.fictionalCount);
+check("coffee = Co + 2Fe", eqOf(r) === "Co + 2Fe \u2192 coffee", eqOf(r));
+check("coffee is reordered", r.best.ordered === false);
+check("coffee tokens 3", r.best.tok === 3, String(r.best.tok));
+check("coffee formula", sp.formula(r.best) === "CoFe\u2082", sp.formula(r.best));
+check("coffee mass", Math.abs(r.best.mass - 170.62) < 0.1, String(r.best.mass));
+
+r = sp.solve("chemistry");
+check("chemistry all real", r.allReal, "fic=" + r.fictionalCount);
+check("chemistry 5 tokens", r.best.tok === 5, String(r.best.tok));
+check("chemistry reordered", r.best.ordered === false);
+
+r = sp.solve("the");
+check("the all real now", r.allReal, eqOf(r));
+check("the = Te + H", eqOf(r) === "Te + H \u2192 the", eqOf(r));
+
+r = sp.solve("dog");
+check("dog all real now", r.allReal, eqOf(r));
+check("dog = Gd + O", eqOf(r) === "Gd + O \u2192 dog", eqOf(r));
+
+r = sp.solve("moon");
+check("moon = Mo + No", eqOf(r) === "Mo + No \u2192 moon", eqOf(r));
+
+r = sp.solve("star");
+check("star all real", r.allReal, eqOf(r));
+
+r = sp.solve("xenon");
+check("xenon ordered", r.ok && r.best.ordered === true);
+check("xenon all real", r.allReal, eqOf(r));
 
 console.log("== strict mode ==");
 r = sp.solve("banana", { allowFictional: false });
-check("strict banana ok", r.ok && r.allReal);
+check("strict banana ok", r.ok);
 r = sp.solve("coffee", { allowFictional: false });
-check("strict coffee fails", !r.ok);
-check("strict coffee diagnoses e", r.diagnostics.some(function (d) { return d.letter === "e"; }),
+check("strict coffee ok (order-free)", r.ok && r.allReal, eqOf(r));
+r = sp.solve("chemistry", { allowFictional: false });
+check("strict chemistry ok", r.ok && r.allReal, eqOf(r));
+r = sp.solve("hello", { allowFictional: false });
+check("strict hello fails", !r.ok);
+check("strict hello blames L x2", r.diagnostics.some(function (d) { return d.letter === "l" && d.count === 2; }),
   JSON.stringify(r.diagnostics));
 r = sp.solve("jazz", { allowFictional: false });
-check("strict jazz fails on j", r.diagnostics.some(function (d) { return d.letter === "j"; }));
+check("strict jazz blames j", r.diagnostics.some(function (d) { return d.letter === "j"; }));
 
 console.log("== invariants ==");
 const words = ["banana", "coffee", "hello", "the", "dog", "xenon", "cat", "no", "co", "chemistry",
-  "periodic", "table", "ozone", "moon", "star", "sushi", "pizza", "quantum", "jazz", "wizard"];
+  "periodic", "table", "ozone", "moon", "star", "sushi", "pizza", "quantum", "jazz", "wizard",
+  "molecule", "element", "hydrogen", "equation"];
 let invOk = true, invMsg = "";
 words.forEach(function (w) {
   const res = sp.solve(w);
   if (!res.ok) { invOk = false; invMsg = w + " unsolved"; return; }
+  const target = multiset(w);
   res.solutions.forEach(function (s) {
-    const joined = s.groups.map(function (g) {
-      return g.el.fictional ? g.el.letter.repeat(g.count) : g.el.sym.toLowerCase().repeat(g.count);
-    }).join("");
-    if (joined !== w) { invOk = false; invMsg = w + " -> " + joined; }
-    if (s.fic !== res.fictionalCount) { invOk = false; invMsg = w + " fic mismatch"; }
+    const letters = {};
+    s.groups.forEach(function (g) {
+      const sym = g.el.fictional ? g.el.letter : g.el.sym.toLowerCase();
+      for (let c = 0; c < g.count; c++) {
+        for (let k = 0; k < sym.length; k++) letters[sym[k]] = (letters[sym[k]] || 0) + 1;
+      }
+    });
+    const got = JSON.stringify(Object.keys(letters).sort().map(function (k) { return k + letters[k]; }));
+    if (got !== target) { invOk = false; invMsg = w + " -> " + got; }
+    if (s.fic !== res.solutions[0].fic && s.fic < res.solutions[0].fic) { invOk = false; invMsg = w + " fic order"; }
   });
 });
-check("every solution reconstructs its word", invOk, invMsg);
+check("every solution matches the word letter multiset", invOk, invMsg);
+
+let orderedConsistent = true;
+words.forEach(function (w) {
+  const res = sp.solve(w);
+  if (!res.ok) return;
+  const s = res.best;
+  if (s.ordered !== sp.canTile(w, s.tokens)) { orderedConsistent = false; console.log("   mismatch", w); }
+});
+check("ordered flag matches canTile for best reading", orderedConsistent);
 
 let allLetters = true;
 for (let i = 0; i < 26; i++) {
-  const ch = String.fromCharCode(97 + i);
-  if (!sp.solve(ch).ok) { allLetters = false; console.log("   unsolved letter", ch); }
+  if (!sp.solve(String.fromCharCode(97 + i)).ok) allLetters = false;
 }
 check("all 26 single letters solvable (with fallback)", allLetters);
 
@@ -93,16 +135,21 @@ const realSingles = "hbcnofps kvyiwu".replace(/\s/g, "");
 let singlesOk = true;
 realSingles.split("").forEach(function (ch) {
   const res = sp.solve(ch);
-  if (!res.ok || res.fictionalCount !== 0) { singlesOk = false; console.log("  bad single", ch); }
+  if (!res.ok || res.fictionalCount !== 0) singlesOk = false;
 });
-check("real single-letter symbols are preferred", singlesOk);
+check("real single-letter symbols preferred", singlesOk);
 
 let symbolOk = true;
 chem.ELEMENTS.forEach(function (el) {
-  const res = sp.solve(el.sym.toLowerCase());
-  if (!res.ok) { symbolOk = false; console.log("  unsolved element symbol", el.sym); }
+  if (!sp.solve(el.sym.toLowerCase()).ok) symbolOk = false;
 });
 check("every element symbol solves as a word", symbolOk);
+
+const t0 = Date.now();
+const longRes = sp.solve("supercalifragilisticexpialidocious");
+const longMs = Date.now() - t0;
+check("long word solves", longRes.ok);
+check("long word fast enough (<2500ms)", longMs < 2500, longMs + "ms");
 
 console.log("== element data ==");
 check("118 elements", chem.ELEMENTS.length === 118);

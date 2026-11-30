@@ -92,8 +92,8 @@
       '<section class="card idle-card">' +
       '<div class="idle-flask">⚗</div>' +
       "<h3>输入一个英文单词，看它变成方程式</h3>" +
-      "<p>例如把 banana 拆成 <b>Ba</b>（钡）+ <b>Na</b>（钠）× 2</p>" +
-      '<p class="hint-eq">Ba + 2Na → banana</p>' +
+      "<p>banana 可以按顺序拆成 <b>Ba</b>（钡）+ <b>Na</b>（钠）× 2；coffee 则拆成 <b>Co</b> + <b>2Fe</b>，字母重排后正好拼回原词。</p>" +
+      '<p class="hint-eq">Ba + 2Na → banana&nbsp;&nbsp;·&nbsp;&nbsp;Co + 2Fe → coffee</p>' +
       "</section>";
   }
 
@@ -147,9 +147,10 @@
     var list = solutionsFor(en);
     var fic = sol.fic;
     var html = '<article class="card result-card">';
-    html += '<div class="rc-head"><div class="rc-status"><span class="pill ' +
-      (fic ? "warn" : "ok") + '">' + (fic ? "⚠ 含 " + fic + " 个假想元素" : "✓ 100% 真实元素") +
-      "</span></div><div class=\"rc-actions\">";
+    var pills = '<span class="pill ' + (fic ? "warn" : "ok") + '">' +
+      (fic ? "⚠ 含 " + fic + " 个假想元素" : "✓ 100% 真实元素") + "</span>";
+    if (!sol.ordered) pills += '<span class="pill neutral">🔀 字母重排</span>';
+    html += '<div class="rc-head"><div class="rc-status">' + pills + '</div><div class="rc-actions">';
     if (list.length > 1) {
       html += '<button type="button" class="mini-btn" data-act="cycle" data-i="' + index + '">换一种写法 ↻</button>';
     }
@@ -158,6 +159,7 @@
     html += eqHTML(sol);
     html += metricsHTML(sol);
     if (fic) html += fictNoteHTML(sol);
+    if (!sol.ordered) html += reorderNoteHTML(sol);
     html += altsHTML(en, list, sol, index);
     html += "</article>";
     return html;
@@ -166,11 +168,8 @@
   function errorCardHTML(en) {
     var diag = en.strict.diagnostics || [];
     var items = diag.map(function (d) {
-      var head = "";
-      if (d.letter) head += "<b>" + esc(d.letter.toUpperCase()) + "</b>";
-      if (d.positions && d.positions.length) {
-        head += '<span class="err-pos">第 ' + d.positions.map(function (i) { return i + 1; }).join("、") + " 个字母</span>";
-      }
+      var head = d.letter ? "<b>" + esc(d.letter.toUpperCase()) + "</b>" : "";
+      if (d.count > 1) head += '<span class="err-pos">×' + d.count + "</span>";
       return "<li>" + head + " · " + esc(d.reason) + "</li>";
     }).join("");
     var hint = state.allowFictional ? "" :
@@ -193,17 +192,19 @@
         '<span class="sym">' + sym + "</span></span>";
     }).join('<span class="op">+</span>');
 
+    var assign = assignProduct(sol.word, groups);
     var letters = "";
-    var pos = 0;
-    groups.forEach(function (g) {
-      for (var c = 0; c < g.count; c++) {
-        var len = g.el.fictional ? 1 : g.el.sym.length;
-        var chunk = sol.word.substr(pos, len);
-        pos += len;
+    for (var p = 0; p < sol.word.length; p++) {
+      var gi = assign ? assign[p] : -1;
+      var chunk = sol.word.charAt(p);
+      if (gi >= 0 && groups[gi]) {
+        var g = groups[gi];
         letters += '<span class="pl cat-' + g.el.cat + (g.el.fictional ? " fict" : "") +
           '" title="' + esc(elTitle(g.el)) + '">' + esc(chunk) + "</span>";
+      } else {
+        letters += '<span class="pl">' + esc(chunk) + "</span>";
       }
-    });
+    }
 
     return '<div class="equation">' +
       '<div class="reactants">' + terms + "</div>" +
@@ -222,6 +223,7 @@
     items.push(metric("分子式", sol.fic ? "—" : esc(speller.formula(sol))));
     items.push(metric("相对分子质量", sol.fic ? "—" : sol.mass.toFixed(2)));
     items.push(metric("原子总数", String(sol.tok)));
+    items.push(metric("字母顺序", sol.ordered ? "✓ 一致" : "🔀 重排"));
     items.push('<div class="metric"><span class="m-key">配平</span><span class="m-val ok">✓ 左右相等</span></div>');
     return '<div class="metrics">' + items.join("") + "</div>";
   }
@@ -238,13 +240,60 @@
       "关闭顶部的开关可以只看严格结果。</div>";
   }
 
+  /* Map every letter of the product word to the element group that supplies it. */
+  function assignProduct(word, groups) {
+    var remain = groups.map(function (g) {
+      var s = g.el.fictional ? g.el.letter : g.el.sym.toLowerCase();
+      var m = {};
+      for (var i = 0; i < s.length; i++) m[s.charAt(i)] = (m[s.charAt(i)] || 0) + 1;
+      for (var k in m) m[k] = m[k] * g.count;
+      return m;
+    });
+    var assign = new Array(word.length);
+    var nodes = 0;
+    for (var z = 0; z < word.length; z++) assign[z] = -1;
+    function dfs(pos, prev) {
+      if (pos === word.length) return true;
+      if (++nodes > 30000) return false;
+      var ch = word.charAt(pos);
+      var order = [];
+      if (prev >= 0) order.push(prev);
+      for (var gi = 0; gi < groups.length; gi++) if (gi !== prev) order.push(gi);
+      for (var oi = 0; oi < order.length; oi++) {
+        var i = order[oi];
+        if ((remain[i][ch] || 0) > 0) {
+          remain[i][ch]--;
+          assign[pos] = i;
+          if (dfs(pos + 1, i)) return true;
+          assign[pos] = -1;
+          remain[i][ch]++;
+        }
+      }
+      return false;
+    }
+    return dfs(0, -1) ? assign : null;
+  }
+
+  /* Explain why the symbols do not appear in word order (CoFeFe -> coffee). */
+  function reorderNoteHTML(sol) {
+    var symStr = sol.groups.map(function (g) {
+      var s = g.el.fictional ? g.el.letter : g.el.sym.toLowerCase();
+      var out = "";
+      for (var i = 0; i < g.count; i++) out += s;
+      return out;
+    }).join("");
+    return '<div class="reorder-note">🔀 元素符号不必按单词顺序书写：<b>' + esc(symStr) +
+      "</b> 的字母重新排列后，正好是 <b>" + esc(sol.word.toLowerCase()) + "</b>。</div>";
+  }
+
   function altsHTML(en, list, sol, index) {
     if (!list || list.length < 2) return "";
     var active = en.alt % list.length;
     var chips = list.slice(0, 6).map(function (s, i) {
       var label = s.groups.map(function (g) { return speller.termText(g); }).join(" + ");
       return '<button type="button" class="alt-chip' + (i === active ? " active" : "") +
-        '" data-act="alt" data-i="' + index + '" data-alt="' + i + '">' + esc(label) + "</button>";
+        '" data-act="alt" data-i="' + index + '" data-alt="' + i + '">' + esc(label) +
+        (s.ordered ? '<span class="alt-ord">顺序</span>' : "") + "</button>";
     }).join("");
     return '<div class="alts"><span class="alts-label">其他读法</span>' + chips + "</div>";
   }
