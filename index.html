@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>元素方程式 · 把英文单词写成化学方程式</title>
+<meta name="description" content="输入任意英文单词或词组，用 IUPAC 元素符号拼出一段配平的化学反应方程式。Ba + 2Na → banana。" />
+<meta name="theme-color" content="#05070d" />
+<link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%20100%20100'%3E%3Crect%20width='100'%20height='100'%20rx='22'%20fill='%23070d13'/%3E%3Ctext%20x='50'%20y='72'%20font-size='62'%20text-anchor='middle'%3E%E2%9A%97%3C/text%3E%3C/svg%3E" />
+<link rel="stylesheet" href="assets/styles.css" />
+</head>
+<body>
+<div class="bg" aria-hidden="true">
+  <div class="bg-glow g1"></div>
+  <div class="bg-glow g2"></div>
+  <div class="bg-glow g3"></div>
+  <div class="bg-grid"></div>
+</div>
+
+<header class="topbar">
+  <a class="brand" href="#" aria-label="元素方程式">
+    <span class="brand-icon">⚗</span>
+    <span class="brand-text">
+      <strong>元素方程式</strong>
+      <em>Element Equation Lab</em>
+    </span>
+  </a>
+  <nav class="topnav">
+    <button id="openTable" class="nav-btn" type="button">元素周期表</button>
+    <a class="nav-btn" href="#about">原理</a>
+  </nav>
+</header>
+
+<main class="wrap">
+  <section class="hero">
+    <p class="eyebrow"><span class="dot"></span> IUPAC 元素符号 · 互动实验室</p>
+    <h1>输入一个词，<br /><span class="grad">让它发生化学反应</span></h1>
+    <p class="lede">元素符号由 1–2 个字母组成。把它们连起来，几乎任何英文单词都能变成一段配平的方程式——
+      <code class="inline-eq">Ba + 2Na → banana</code></p>
+
+    <form id="spellForm" class="spell-form" autocomplete="off" novalidate>
+      <div class="field">
+        <span class="field-icon" aria-hidden="true">⌨</span>
+        <input id="wordInput" type="text" maxlength="80" spellcheck="false" autocapitalize="off"
+               placeholder="输入英文单词或词组，例如 banana" aria-label="输入英文单词或词组" />
+        <button id="clearBtn" class="clear-btn" type="button" aria-label="清空输入" hidden>×</button>
+      </div>
+      <button class="cta" type="submit">
+        <span>开始反应</span><span class="cta-arrow" aria-hidden="true">→</span>
+      </button>
+    </form>
+
+    <div class="examples" id="examples" aria-label="示例词语"></div>
+
+    <div class="toolrow">
+      <label class="switch" title="关闭后只允许真实元素符号">
+        <input type="checkbox" id="fictionalToggle" checked />
+        <span class="switch-track"><span class="switch-dot"></span></span>
+        <span class="switch-text">允许假想元素补位</span>
+      </label>
+      <span class="toolrow-sep" aria-hidden="true"></span>
+      <button id="randomBtn" class="link-btn" type="button">🎲 随机一个词</button>
+      <button id="copyAllBtn" class="link-btn" type="button" hidden>⧉ 复制全部</button>
+    </div>
+  </section>
+
+  <section class="result-area" id="result" aria-live="polite"></section>
+
+  <section class="about" id="about">
+    <h2>它是怎么反应的？</h2>
+    <div class="about-grid">
+      <article class="about-card">
+        <span class="about-num">01</span>
+        <h3>用元素符号拼词</h3>
+        <p>每种元素都有 1–2 个字母的符号（H、Na、Fe……）。从单词的第一个字母开始，
+           每次取 1 或 2 个字母去匹配元素符号，像搭积木一样把整个词拼完。</p>
+      </article>
+      <article class="about-card">
+        <span class="about-num">02</span>
+        <h3>相同符号合并为系数</h3>
+        <p>连续出现同一个元素时，按化学惯例写成计量数：<code>Na + Na → 2Na</code>。
+           左右两边原子数完全相同，所以方程式天然是配平的。</p>
+      </article>
+      <article class="about-card">
+        <span class="about-num">03</span>
+        <h3>假想元素补位</h3>
+        <p>真实元素符号中从未出现字母 <b>J</b> 和 <b>Q</b>，也不存在 A、D、E、G、L、M、R、T、X、Z
+           的单字母符号。遇到拼不出的字母时，本站会用红色虚线的「假想元素」补位，让任何词都能反应。</p>
+      </article>
+    </div>
+    <p class="about-note">元素符号、原子序数与相对原子质量参考 IUPAC / PubChem 公开数据；本站仅供娱乐与教学演示。</p>
+  </section>
+</main>
+
+<footer class="footer">
+  <span>元素方程式 · 用化学的方式拼写世界</span>
+  <span class="footer-dot" aria-hidden="true">·</span>
+  <button id="footerTable" class="link-btn" type="button">查看元素周期表</button>
+  <span class="footer-dot" aria-hidden="true">·</span>
+  <span class="footer-note">纯静态页面，可离线打开</span>
+</footer>
+
+<dialog id="tableModal" class="modal" aria-label="元素周期表">
+  <div class="modal-head">
+    <h2>元素周期表 <span class="modal-sub">118 个真实元素</span></h2>
+    <button id="closeTable" class="modal-close" type="button" aria-label="关闭">×</button>
+  </div>
+  <div class="ptable-scroll">
+    <div id="tableGrid" class="ptable"></div>
+  </div>
+  <div id="tableInfo" class="ptable-info">点击任意元素查看信息</div>
+</dialog>
+
+<div id="toast" class="toast" role="status" hidden></div>
+<noscript><p class="noscript">需要开启 JavaScript 才能看到反应效果。</p></noscript>
+
+<script src="assets/elements.js"></script>
+<script src="assets/speller.js"></script>
+<script src="assets/app.js"></script>
+</body>
+</html>

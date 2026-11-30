@@ -1,2 +1,104 @@
-# element-equations
-把英文单词写成配平的化学方程式 · Turn any English word into a balanced chemical equation (IUPAC element symbols, static site)
+# 元素方程式 · Element Equation Lab
+
+> 输入一个英文单词，让它变成一段配平的化学方程式。
+> 例：`Ba + 2Na → banana`
+
+**在线体验：** <https://sysgenuine.github.io/element-equations/>
+
+![桌面端预览](preview/desktop-banana.png)
+
+---
+
+## 这是什么
+
+每种化学元素都有 1–2 个字母的符号（H、Na、Fe……）。把元素符号连起来，正好能拼出很多英文单词。
+这个纯静态网站会把输入的词/词组拆成元素符号，并画成一段方程式：
+
+| 输入 | 反应物 | 产物 |
+| --- | --- | --- |
+| banana | Ba + 2Na | banana |
+| coffee | Co + F + Fe + E* | coffee |
+| hello | He + 2L* + O | hello |
+| jazz | J* + A* + 2Z* | jazz |
+
+（带 `*` 的是页面上用红色虚线标出的“假想元素”，见下文。）
+
+## 快速开始
+
+直接双击 `index.html` 即可。全部是原生 HTML / CSS / JavaScript，**无需构建、无需联网、可离线使用**。
+
+## 功能
+
+- **实时反应**：边输入边生成方程式；支持空格分隔的词组（如 `hello world`），每个词一段反应。
+- **多解“读法”**：同一串字母常有多种切分（`no` = No 或 N + O），可一键切换。
+- **化学信息**：分子式、相对分子质量、原子总数、配平校验。
+- **彩色元素符号**：按元素类别着色；产物里的每个字母都能对应到左侧的反应物。
+- **元素档案 + 周期表**：查看用到的元素；点击打开完整 118 元素周期表，并高亮本词用到的元素。
+- **假想元素 / 严格模式**：顶部开关可关闭“补位”，只允许真实元素符号。
+- **分享与复制**：输入会写进 URL（`index.html#coffee`），可复制方程式、随机取词。
+- **响应式 + 动效**：桌面与手机都能用；尊重 `prefers-reduced-motion`。
+
+## 算法
+
+1. 取 118 个真实元素符号（1–2 个字母），建立按长度索引的查找表。
+2. 对单词的每个位置尝试匹配 1 或 2 个字母的元素符号，用 DFS 枚举所有切分方案；先做一次 DP 求出最优后缀代价，用于剪枝。
+3. 方案按代价排序：假想元素个数 → 词条数 → 假想元素尽量靠后 → 原子序数和。
+4. 连续相同的符号合并成化学计量数（`Na + Na → 2Na`）；产物就是原词，字母按所属元素分类着色。
+5. 严格模式下只用真实元素；拼不出时给出诊断（哪个字母、第几位、为什么）。
+
+核心代码在 `assets/speller.js`，不依赖 DOM，可直接在 Node 中测试。
+
+## 关于 j、q 和“假想元素”
+
+真实元素符号中**从未出现 J 和 Q**；另外 A、D、E、G、L、M、R、T、X、Z 这 10 个字母都没有单字母元素符号。
+所以严格来说，并不是所有单词都能用真实元素拼出（例如 `coffee` 结尾的 e、`hello` 的两个 l）。
+
+本站的解决办法：在需要时用 12 个红色虚线的**假想元素**补位——Aetherium、Darkium、Essentium、Gaiaium、Jovium、Lumenium、Materium、Quantum、Radixium、Tachyum、Xenium、Zenithium。
+它们不是真实元素，只为“任何词都能反应”的完整性服务；关闭顶部开关即可得到严格模式（拼不出时显示原因）。
+
+## 文件结构
+
+```
+element-equations/
+├── index.html              # 页面结构
+├── assets/
+│   ├── styles.css          # 全部样式（深色实验室风格、响应式、周期表网格）
+│   ├── elements.js         # 118 个元素数据 + 12 个假想元素
+│   ├── speller.js          # 拆词/排序/诊断算法（UMD，可在 Node 中 require）
+│   └── app.js              # 交互与渲染
+├── tests/
+│   └── speller.test.js     # 32 项 Node 测试
+├── preview/                # 界面截图
+└── README.md
+```
+
+## 测试
+
+```bash
+node tests/speller.test.js
+```
+
+覆盖：经典样例（banana / coffee / the / dog / xenon）、多解排序、严格模式诊断、26 个单字母、全部 118 个元素符号可自解、每个方案都能还原原词、数据完整性等。
+
+## URL 参数
+
+- `#word`：直接打开某个词的方程式，例如 `index.html#coffee`
+- `?strict=1`：以严格模式打开
+- `?table=1`：打开时展开元素周期表
+
+## 数据来源与说明
+
+- 元素符号、原子序数、相对原子质量来自 PubChem 公开的周期表数据（IUPAC 标准原子量，教学用近似值）。
+- 中文元素名与分类标签为本项目整理；104–118 号超重元素使用英文名显示，避免生僻字缺字体。
+- 产物写作“单词本身”而不是严格的化学产物命名，本站定位是**娱乐与教学演示**，不是化学计算工具。
+
+## 还可以继续做
+
+- 中文词转拼音后再反应
+- 长句按标点分句、给整句生成“总反应”
+- 导出方程式图片 / 分享卡片
+- 更丰富的反应条件（Δ、催化剂）装饰
+
+## License
+
+[MIT](LICENSE) © 2026 sysGenuine
