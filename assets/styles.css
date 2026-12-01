@@ -510,6 +510,8 @@ h1 { margin: 0 0 18px; font-size: clamp(34px, 5.6vw, 58px); line-height: 1.14; l
 }
 
 .product .pl { color: var(--el); }
+.product .pw { display: inline-flex; }
+.phrase-card .product { flex-wrap: wrap; row-gap: 6px; }
 .product .coef {
   font-size: 0.5em; font-weight: 700; color: #eaf5f8;
   margin-right: 8px; align-self: center; letter-spacing: 0;

@@ -123,14 +123,22 @@
   }
 
   function render(opts) {
-    var letters = opts.letters, tokens = opts.tokens, metrics = opts.metrics;
+    var tokens = opts.tokens, metrics = opts.metrics;
     var isChem = opts.isChem, note = opts.note;
+    var letterGroups = opts.letterGroups || (opts.letters ? [opts.letters] : []);
     var probe = document.createElement("canvas").getContext("2d");
     var eqSize = 22;
-    probe.font = '700 38px "Cambria","Georgia",serif';
-    var pw = 0;
-    for (var i = 0; i < letters.length; i++) pw += probe.measureText(letters[i].ch).width;
-    var leftW = Math.max(90, Math.min(168, Math.ceil(pw) + 20));
+    function phraseWidth(size) {
+      probe.font = '700 ' + size + 'px "Cambria","Georgia",serif';
+      var w = 0;
+      for (var g = 0; g < letterGroups.length; g++) {
+        if (g) w += probe.measureText("+").width + Math.round(size * 0.32);
+        for (var k = 0; k < letterGroups[g].length; k++) w += probe.measureText(letterGroups[g][k].ch).width;
+      }
+      return w;
+    }
+    var pw = phraseWidth(38);
+    var leftW = Math.max(100, Math.min(240, Math.ceil(pw) + 20));
     probe.font = '400 11px "Microsoft YaHei","PingFang SC",sans-serif';
     var mw = 0;
     for (var m = 0; m < metrics.length; m++) mw += probe.measureText(metrics[m]).width + 18 + (m ? 6 : 0);
@@ -191,23 +199,29 @@
     var divX = 16 + leftW + 8;
     ctx.beginPath(); ctx.moveTo(divX, 56); ctx.lineTo(divX, H - 18); ctx.stroke();
     var pSize = 36;
-    ctx.font = '700 ' + pSize + 'px "Cambria","Georgia",serif';
-    var tw = 0;
-    for (var q = 0; q < letters.length; q++) tw += ctx.measureText(letters[q].ch).width;
-    if (tw > leftW - 6) {
-      pSize = Math.max(18, Math.floor(36 * (leftW - 6) / tw));
-      ctx.font = '700 ' + pSize + 'px "Cambria","Georgia",serif';
-      tw = 0;
-      for (var q2 = 0; q2 < letters.length; q2++) tw += ctx.measureText(letters[q2].ch).width;
+    var tw = phraseWidth(pSize);
+    if (tw > leftW - 8) {
+      pSize = Math.max(13, Math.floor(pSize * (leftW - 8) / tw));
+      tw = phraseWidth(pSize);
     }
     var sx = 16 + (leftW - tw) / 2;
     var baseline = Math.round(H * 0.55);
-    for (var li = 0; li < letters.length; li++) {
-      ctx.fillStyle = letters[li].color;
-      ctx.shadowColor = letters[li].color; ctx.shadowBlur = 12;
-      ctx.fillText(letters[li].ch, sx, baseline);
-      ctx.shadowBlur = 0;
-      sx += ctx.measureText(letters[li].ch).width;
+    for (var gi = 0; gi < letterGroups.length; gi++) {
+      if (gi) {
+        ctx.font = '400 ' + Math.round(pSize * 0.62) + 'px "Segoe UI","Microsoft YaHei",sans-serif';
+        ctx.fillStyle = "#8ba3b0";
+        ctx.fillText("+", sx, baseline + 2);
+        sx += ctx.measureText("+").width + Math.round(pSize * 0.32);
+      }
+      var group = letterGroups[gi];
+      for (var li = 0; li < group.length; li++) {
+        ctx.font = '700 ' + pSize + 'px "Cambria","Georgia",serif';
+        ctx.fillStyle = group[li].color;
+        ctx.shadowColor = group[li].color; ctx.shadowBlur = 12;
+        ctx.fillText(group[li].ch, sx, baseline);
+        ctx.shadowBlur = 0;
+        sx += ctx.measureText(group[li].ch).width;
+      }
     }
     ctx.fillStyle = "#617986"; ctx.font = '400 8px "Microsoft YaHei",sans-serif'; ctx.textAlign = "center";
     ctx.fillText("产 物", 16 + leftW / 2, baseline + Math.round(pSize * 0.5) + 10);

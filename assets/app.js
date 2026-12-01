@@ -25,7 +25,7 @@
     { w: "hello world", zh: "你好世界" }
   ];
 
-  var state = { allowFictional: false, mode: "element", entries: [], lastInput: "" };
+  var state = { allowFictional: false, mode: "element", entries: [], lastInput: "", phraseChemAlt: 0 };
 
   function $(sel, root) { return (root || document).querySelector(sel); }
   function $$(sel, root) { return Array.prototype.slice.call((root || document).querySelectorAll(sel)); }
@@ -216,7 +216,7 @@
     els.result.innerHTML =
       '<section class="card idle-card">' +
       '<div class="idle-flask">⚗</div>' +
-      "<h3>输入一个英文单词，看看工业上要怎么造</h3>" +
+      "<h3>输入英文单词或词组，看看工业上要怎么造</h3>" +
       "<p>元素模式把词拆成元素符号（Ba + 2Na → banana）；化工模式则用常见原料去供应元素：CoO + Fe₂O₃ → coffee + O₂。</p>" +
       '<p class="hint-eq">Co + 2Fe → CoFFee&nbsp;&nbsp;·&nbsp;&nbsp;BaO + Na₂O → banana + O₂</p>' +
       "</section>";
@@ -233,6 +233,8 @@
   function render() {
     var entries = state.entries;
     if (!entries.length) { renderIdle(); return; }
+    var phrase = buildPhrase(entries);
+    if (phrase) { renderPhrase(phrase); return; }
     var used = Object.create(null);
     var orderCt = 0;
     entries.forEach(function (en) {
@@ -249,6 +251,19 @@
     entries.forEach(function (en, i) {
       parts.push(state.mode === "chemical" ? chemCardHTML(en, i) : cardHTML(en, i));
     });
+    parts.push(elementPanelHTML(used));
+    els.result.innerHTML = parts.join("");
+    syncCopyBtn();
+  }
+
+  function renderPhrase(phrase) {
+    var used = Object.create(null), orderCt = 0;
+    phrase.groups.forEach(function (g) {
+      if (!used[g.el.sym]) used[g.el.sym] = { el: g.el, count: 0, order: orderCt++ };
+      used[g.el.sym].count += g.count;
+    });
+    var parts = [phraseSummaryHTML(phrase)];
+    parts.push(state.mode === "chemical" ? chemPhraseCardHTML(phrase) : phraseCardHTML(phrase));
     parts.push(elementPanelHTML(used));
     els.result.innerHTML = parts.join("");
     syncCopyBtn();
@@ -315,24 +330,23 @@
       '<ul class="err-list">' + items + "</ul>" + hints + "</article>";
   }
 
+  function groupChip(g) {
+    var cls = "term" + (g.el.fictional ? " fict" : "");
+    var coef = g.count > 1 ? '<span class="coef">' + g.count + "</span>" : "";
+    var sym = g.el.fictional
+      ? esc(g.el.letter.toUpperCase()) + '<sup class="star">*</sup>'
+      : esc(g.el.sym);
+    return '<span class="' + cls + '"' + elStyle(g.el) + ' title="' + esc(elTitle(g.el)) + '">' + coef +
+      '<span class="sym">' + sym + "</span></span>";
+  }
+
   function termsHTML(sol) {
-    return sol.groups.map(function (g) {
-      var cls = "term" + (g.el.fictional ? " fict" : "");
-      var coef = g.count > 1 ? '<span class="coef">' + g.count + "</span>" : "";
-      var sym = g.el.fictional
-        ? esc(g.el.letter.toUpperCase()) + '<sup class="star">*</sup>'
-        : esc(g.el.sym);
-      return '<span class="' + cls + '"' + elStyle(g.el) + ' title="' + esc(elTitle(g.el)) + '">' + coef +
-        '<span class="sym">' + sym + "</span></span>";
-    }).join('<span class="op">+</span>');
+    return sol.groups.map(groupChip).join('<span class="op">+</span>');
   }
 
   /* Left side = raw materials, right side = product word + byproducts. */
-  function equationHTML(reactantsHTML, sol, byproductsHTML, productCoef) {
-    var product = productParts(sol);
-    var coef = productCoef && productCoef > 1
-      ? '<span class="coef">' + productCoef + "</span>" : "";
-    var rhs = '<div class="product" aria-label="' + esc(sol.word) + '">' + coef + product.html + "</div>";
+  function equationBuild(reactantsHTML, productHTML, byproductsHTML, label) {
+    var rhs = '<div class="product" aria-label="' + esc(label) + '">' + productHTML + "</div>";
     if (byproductsHTML) {
       rhs += '<span class="op eq-op">+</span>' + byproductsHTML +
         '<span class="bp-hint">副产物</span>';
@@ -343,6 +357,13 @@
       '<div class="eq-sign" aria-hidden="true">=</div>' +
       rhs +
       "</div></div>";
+  }
+
+  function equationHTML(reactantsHTML, sol, byproductsHTML, productCoef) {
+    var product = productParts(sol);
+    var coef = productCoef && productCoef > 1
+      ? '<span class="coef">' + productCoef + "</span>" : "";
+    return equationBuild(reactantsHTML, coef + product.html, byproductsHTML, sol.word);
   }
 
   function metric(key, val) {
@@ -394,6 +415,122 @@
         (s.ordered ? '<span class="alt-ord">顺序</span>' : "") + "</button>";
     }).join("");
     return '<div class="alts"><span class="alts-label">其他读法</span>' + chips + "</div>";
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* phrases: several words share ONE equation                           */
+  /* ------------------------------------------------------------------ */
+  function mergedGroupsOf(sols) {
+    var map = Object.create(null), order = [];
+    sols.forEach(function (sol) {
+      sol.groups.forEach(function (g) {
+        if (!map[g.el.sym]) { map[g.el.sym] = { el: g.el, count: 0 }; order.push(g.el.sym); }
+        map[g.el.sym].count += g.count;
+      });
+    });
+    return order.map(function (k) { return map[k]; });
+  }
+
+  function buildPhrase(entries) {
+    if (!entries || entries.length < 2) return null;
+    var sols = [];
+    for (var i = 0; i < entries.length; i++) {
+      var sol = solutionFor(entries[i]);
+      if (!sol) return null;
+      sols.push(sol);
+    }
+    var groups = mergedGroupsOf(sols);
+    var fic = 0, mass = 0, tok = 0;
+    groups.forEach(function (g) { if (g.el.fictional) fic += g.count; });
+    sols.forEach(function (s) { mass += s.mass || 0; tok += s.tok || 0; });
+    return {
+      phrase: true,
+      words: sols.map(function (s) { return s.word; }),
+      sols: sols,
+      groups: groups,
+      fic: fic,
+      ficTerms: groups.filter(function (g) { return g.el.fictional; }).length,
+      ordered: sols.every(function (s) { return s.ordered; }),
+      mass: mass,
+      tok: tok,
+      formula: groups.map(function (g) { return g.el.sym + (g.count > 1 ? g.count : ""); }).join(""),
+      signature: groups.map(function (g) { return g.el.sym + "*" + g.count; }).join("|"),
+      chemCache: null
+    };
+  }
+
+  function phraseProductHTML(phrase, coef) {
+    var head = coef && coef > 1 ? '<span class="coef">' + coef + "</span>" : "";
+    var words = phrase.sols.map(function (sol) {
+      return '<span class="pw" title="' + esc(sol.word) + '">' + head + productParts(sol).html + "</span>";
+    }).join('<span class="op eq-op">+</span>');
+    return words;
+  }
+
+  function phraseSummaryHTML(phrase) {
+    var bits = ['<span class="sb-item ok">词组模式 · <b>' + phrase.sols.length + "</b> 个词共用一条方程式</span>"];
+    bits.push('<span class="sb-item">生成物用 <b>+</b> 连接</span>');
+    if (phrase.ficTerms) bits.push('<span class="sb-item warn">假想补位 <b>' + phrase.ficTerms + "</b></span>");
+    else bits.push('<span class="sb-item ok">真实元素</span>');
+    if (state.mode === "chemical") bits.push('<span class="sb-item">🏭 化工模式</span>');
+    return '<div class="summary-bar">' + bits.join("") + "</div>";
+  }
+
+  function phraseMetricsHTML(phrase) {
+    var items = [];
+    items.push(metric("分子式", phrase.fic ? "—" : esc(phrase.formula)));
+    items.push(metric("相对分子质量", phrase.fic ? "—" : phrase.mass.toFixed(2)));
+    items.push(metric("原子总数", String(phrase.tok)));
+    items.push(metric("原子利用率", "100.0%"));
+    items.push(metric("副产物", "无"));
+    items.push(metric("字母顺序", phrase.ordered ? "✓ 一致" : "🔀 重排"));
+    items.push('<div class="metric"><span class="m-key">配平</span><span class="m-val ok">✓ 左右相等</span></div>');
+    return '<div class="metrics">' + items.join("") + "</div>";
+  }
+
+  function phraseFictNote(phrase) {
+    var letters = [];
+    phrase.groups.forEach(function (g) {
+      if (g.el.fictional && letters.indexOf(g.el.letter.toUpperCase()) < 0) {
+        letters.push(g.el.letter.toUpperCase());
+      }
+    });
+    return '<div class="fict-note">⚠ 词组里存在真实元素没有的字母：<b>' + letters.join("、") +
+      "</b> 已用<b>假想元素</b>补位。</div>";
+  }
+
+  function phraseReorderNote(phrase) {
+    var symStr = phrase.groups.map(function (g) {
+      var s = g.el.fictional ? g.el.letter : g.el.sym.toLowerCase();
+      var out = "";
+      for (var i = 0; i < g.count; i++) out += s;
+      return out;
+    }).join("");
+    return '<div class="reorder-note">🔀 元素符号不必按单词顺序书写：<b>' + esc(symStr) +
+      "</b> 的字母重新排列后，正好是这 " + phrase.sols.length + " 个词。</div>";
+  }
+
+  function phraseCardHTML(phrase) {
+    var fic = phrase.ficTerms;
+    var pills = '<span class="pill ' + (fic ? "warn" : "ok") + '">' +
+      (fic ? "⚠ 含 " + fic + " 个假想元素" : "✓ 100% 真实元素") + "</span>";
+    if (!phrase.ordered) pills += '<span class="pill neutral">🔀 字母重排</span>';
+    var html = '<article class="card result-card phrase-card">';
+    html += '<div class="rc-head"><div class="rc-status">' + pills + '</div><div class="rc-actions">';
+    html += '<button type="button" class="mini-btn" data-act="copy" data-phrase="1">复制</button>';
+    html += '<button type="button" class="mini-btn" data-act="export" data-phrase="1">导出图片</button>';
+    html += "</div></div>";
+    html += equationBuild(
+      phrase.groups.map(groupChip).join('<span class="op">+</span>'),
+      phraseProductHTML(phrase),
+      "",
+      phrase.words.join(" ")
+    );
+    html += phraseMetricsHTML(phrase);
+    if (fic) html += phraseFictNote(phrase);
+    if (!phrase.ordered) html += phraseReorderNote(phrase);
+    html += "</article>";
+    return html;
   }
 
   /* ------------------------------------------------------------------ */
@@ -495,6 +632,80 @@
     return html;
   }
 
+  function countsFromGroups(groups) {
+    var c = {};
+    groups.forEach(function (g) { c[g.el.sym] = (c[g.el.sym] || 0) + g.count; });
+    return c;
+  }
+
+  function phrasePlans(phrase) {
+    if (!planner) return null;
+    if (phrase.chemCache && phrase.chemCache.sig === phrase.signature) return phrase.chemCache.result;
+    var result = planner.plan(countsFromGroups(phrase.groups));
+    phrase.chemCache = { sig: phrase.signature, result: result };
+    return result;
+  }
+
+  function chemPhraseCardHTML(phrase) {
+    var res = phrasePlans(phrase);
+    if (!res || !res.ok || !res.plans.length) {
+      return '<article class="card result-card err"><div class="rc-head"><span class="pill err">✗ 无法生产</span></div>' +
+        '<div class="err-word">' + esc(phrase.words.join(" ")) + "</div>" +
+        '<p class="err-lead">没有找到能覆盖这些元素的工业原料组合。</p></article>';
+    }
+    var plan = res.plans[state.phraseChemAlt % res.plans.length];
+    var utilPct = plan.utilization * 100;
+    var mols = mergedByproducts(plan);
+    var pills = '<span class="pill ok">🏭 化工模式</span>';
+    pills += '<span class="pill ' + (utilPct >= 99.999 ? "ok" : "neutral") + '">原子利用率 ' + utilPct.toFixed(1) + "%</span>";
+    if (utilPct >= 99.999) pills += '<span class="pill ok">♻ 原子经济</span>';
+    if (plan.reactants.some(function (r) { return r.feed.kind === "element"; })) {
+      pills += '<span class="pill warn">含单质原料</span>';
+    }
+    var html = '<article class="card result-card chem-card phrase-card">';
+    html += '<div class="rc-head"><div class="rc-status">' + pills + '</div><div class="rc-actions">';
+    if (res.plans.length > 1) {
+      html += '<button type="button" class="mini-btn" data-act="chem-phrase-cycle" data-phrase="1">换一种配方 ↻</button>';
+    }
+    html += '<button type="button" class="mini-btn" data-act="copy" data-phrase="1">复制</button>';
+    html += '<button type="button" class="mini-btn" data-act="export" data-phrase="1">导出图片</button>';
+    html += "</div></div>";
+    html += equationBuild(
+      plan.reactants.map(feedChip).join('<span class="op">+</span>'),
+      phraseProductHTML(phrase, plan.productCoefficient),
+      mols.length ? mols.map(byproductChip).join('<span class="op eq-op">+</span>') : "",
+      phrase.words.join(" ")
+    );
+    var items = [];
+    items.push(metric("原料", plan.reactants.length + " 种"));
+    items.push(metric("产物原子", String(plan.productAtoms)));
+    items.push(metric("原料原子", String(plan.totalAtoms)));
+    items.push(metric("原子利用率", utilPct.toFixed(1) + "%"));
+    items.push(metric("副产物原子", String(plan.byproductAtoms)));
+    items.push('<div class="metric"><span class="m-key">配平</span><span class="m-val ok">✓ 已配平</span></div>');
+    html += '<div class="metrics">' + items.join("") + "</div>";
+    html += '<div class="chem-note">🏭 化工模式：用常见工业原料供应这些词所需的元素，多余原子记为副产物；' +
+      "原子利用率 = 产物原子 ÷ 投料原子。" +
+      (plan.productCoefficient > 1 ? " 为使副产物是完整分子（如 O₂），方程式已整体 ×" + plan.productCoefficient + "。" : "") +
+      " 数值用于演示，不代表真实工艺。</div>";
+    html += '<div class="chem-element-line">元素读法：' + phrase.sols.map(function (sol) {
+      return sol.groups.map(function (g) { return speller.termText(g); }).join(" + ");
+    }).join(" ｜ ") + "</div>";
+    if (res.plans.length > 1) {
+      var recipeChips = res.plans.slice(0, 5).map(function (p, i) {
+        var label = p.reactants.map(function (r) {
+          return (r.count > 1 ? r.count : "") + formulaHTML(r.feed.f);
+        }).join(" + ");
+        return '<button type="button" class="recipe-chip' + (i === state.phraseChemAlt % res.plans.length ? " active" : "") +
+          '" data-act="chem-phrase-alt" data-phrase="1" data-alt="' + i + '">' +
+          label + " · " + (p.utilization * 100).toFixed(0) + "%" + "</button>";
+      }).join("");
+      html += '<div class="alts"><span class="alts-label">其他配方</span>' + recipeChips + "</div>";
+    }
+    html += "</article>";
+    return html;
+  }
+
   function elementPanelHTML(used) {
     var keys = Object.keys(used);
     if (!keys.length) return "";
@@ -544,6 +755,29 @@
     return state.mode === "chemical" ? chemicalText(en) : elementText(en);
   }
 
+  function phraseElementText(phrase) {
+    var lhs = phrase.groups.map(function (g) { return speller.termText(g); }).join(" + ");
+    var rhs = phrase.sols.map(function (sol) { return productParts(sol).text; }).join(" + ");
+    return lhs + " = " + rhs;
+  }
+  function phraseChemicalText(phrase) {
+    var res = phrasePlans(phrase);
+    if (!res || !res.ok || !res.plans.length) return phrase.words.join(" ") + " = （无可用配方）";
+    var plan = res.plans[state.phraseChemAlt % res.plans.length];
+    var lhs = plan.reactants.map(function (r) {
+      return (r.count > 1 ? r.count : "") + r.feed.f;
+    }).join(" + ");
+    var pc = plan.productCoefficient > 1 ? String(plan.productCoefficient) : "";
+    var rhs = phrase.sols.map(function (sol) { return pc + productParts(sol).text; }).join(" + ");
+    var bps = mergedByproducts(plan).map(function (m) {
+      return (m.count > 1 ? m.count : "") + m.formula;
+    }).join(" + ");
+    return lhs + " = " + rhs + (bps ? " + " + bps : "");
+  }
+  function phraseEquationText(phrase) {
+    return state.mode === "chemical" ? phraseChemicalText(phrase) : phraseElementText(phrase);
+  }
+
   function syncCopyBtn() {
     els.copyAll.hidden = !state.entries.length;
   }
@@ -564,6 +798,7 @@
     var trimmed = String(raw == null ? "" : raw).trim();
     state.lastInput = trimmed;
     els.clear.hidden = trimmed.length === 0;
+    state.phraseChemAlt = 0;
     if (!trimmed) {
       state.entries = [];
       renderIdle();
@@ -634,7 +869,8 @@
   }
 
   function copyAll() {
-    var txt = state.entries.map(equationText).join("\n");
+    var phrase = buildPhrase(state.entries);
+    var txt = phrase ? phraseEquationText(phrase) : state.entries.map(equationText).join("\n");
     if (txt) copyText(txt);
   }
 
@@ -919,6 +1155,93 @@
     }, "image/png");
   }
 
+  function phraseEquationTokens(phrase) {
+    var tokens = [];
+    var isChem = state.mode === "chemical";
+    if (isChem) {
+      var res = phrasePlans(phrase);
+      var plan = res && res.ok ? res.plans[state.phraseChemAlt % res.plans.length] : null;
+      if (plan) plan.reactants.forEach(function (r, i) {
+        if (i) tokens.push({ t: "+", kind: "op" });
+        if (r.count > 1) tokens.push({ t: String(r.count), color: "#ffd98f" });
+        tokens.push({ segs: canvasFormulaSegs(r.feed.f) });
+      });
+      tokens.push({ t: "=", kind: "op" });
+      if (plan && plan.productCoefficient > 1) tokens.push({ t: String(plan.productCoefficient), color: "#eaf5f8" });
+      phrase.sols.forEach(function (sol, i) {
+        if (i) tokens.push({ t: "+", kind: "op" });
+        if (plan && plan.productCoefficient > 1) tokens.push({ t: String(plan.productCoefficient), color: "#eaf5f8" });
+        tokens.push({ segs: productLetters(sol).map(function (l) { return { t: l.ch, color: l.color }; }) });
+      });
+      if (plan) mergedByproducts(plan).forEach(function (m) {
+        tokens.push({ t: "+", kind: "op" });
+        if (m.count > 1) tokens.push({ t: String(m.count), color: "#8ba3b0" });
+        tokens.push({ segs: canvasFormulaSegs(m.formula) });
+      });
+    } else {
+      phrase.groups.forEach(function (g, i) {
+        if (i) tokens.push({ t: "+", kind: "op" });
+        tokens.push({
+          t: (g.count > 1 ? String(g.count) : "") + (g.el.fictional ? g.el.letter.toUpperCase() + "*" : g.el.sym),
+          color: elColor(g.el)
+        });
+      });
+      tokens.push({ t: "=", kind: "op" });
+      phrase.sols.forEach(function (sol, i) {
+        if (i) tokens.push({ t: "+", kind: "op" });
+        tokens.push({ segs: productLetters(sol).map(function (l) { return { t: l.ch, color: l.color }; }) });
+      });
+    }
+    return tokens;
+  }
+
+  function phraseExportMetrics(phrase) {
+    if (state.mode === "chemical") {
+      var res = phrasePlans(phrase);
+      if (!res || !res.ok) return [];
+      var plan = res.plans[state.phraseChemAlt % res.plans.length];
+      return [
+        "原料 " + plan.reactants.length + " 种",
+        "原子利用率 " + (plan.utilization * 100).toFixed(1) + "%",
+        "副产物原子 " + plan.byproductAtoms
+      ];
+    }
+    return ["词组 " + phrase.sols.length + " 个词", "原子利用率 100.0%", "副产物 无"];
+  }
+
+  function renderPhraseCanvas(phrase) {
+    if (!window.CardExporter) return null;
+    var metrics = phraseExportMetrics(phrase);
+    if (!metrics.length) return null;
+    var isChem = state.mode === "chemical";
+    return window.CardExporter.render({
+      letterGroups: phrase.sols.map(function (sol) { return productLetters(sol); }),
+      tokens: phraseEquationTokens(phrase),
+      metrics: metrics,
+      isChem: isChem,
+      note: isChem
+        ? "词组模式：产物用 + 连接 · 原子利用率 = 产物原子 ÷ 投料原子"
+        : "词组模式：多个词共用一条方程式 · 原子利用率 100%"
+    });
+  }
+
+  function exportPhraseCard(phrase) {
+    var cv = renderPhraseCanvas(phrase);
+    if (!cv) { toast("无法导出这张卡片"); return; }
+    cv.toBlob(function (blob) {
+      if (!blob) { toast("导出失败"); return; }
+      var url = URL.createObjectURL(blob);
+      var a = document.createElement("a");
+      a.href = url;
+      a.download = phrase.words.join("-").replace(/[^0-9A-Za-z_-]+/g, "_") + "-工业制万物.png";
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(function () { URL.revokeObjectURL(url); }, 2000);
+      toast("图片已导出");
+    }, "image/png");
+  }
+
   /* ------------------------------------------------------------------ */
   /* events                                                              */
   /* ------------------------------------------------------------------ */
@@ -988,6 +1311,25 @@
       var btn = ev.target.closest("[data-act]");
       if (btn) {
         var act = btn.getAttribute("data-act");
+        if (btn.getAttribute("data-phrase")) {
+          var phrase = buildPhrase(state.entries);
+          if (!phrase) return;
+          if (act === "copy") {
+            copyText(phraseEquationText(phrase));
+          } else if (act === "export") {
+            exportPhraseCard(phrase);
+          } else if (act === "chem-phrase-cycle") {
+            var pres = phrasePlans(phrase);
+            if (pres && pres.plans.length) {
+              state.phraseChemAlt = (state.phraseChemAlt + 1) % pres.plans.length;
+              render();
+            }
+          } else if (act === "chem-phrase-alt") {
+            state.phraseChemAlt = +btn.getAttribute("data-alt");
+            render();
+          }
+          return;
+        }
         var en = state.entries[+btn.getAttribute("data-i")];
         if (!en) return;
         if (act === "copy") {
@@ -1050,7 +1392,8 @@
     }
     if (params.canvas && state.entries.length) {
       setTimeout(function () {
-        var cv = renderCardCanvas(state.entries[0]);
+        var phrase = buildPhrase(state.entries);
+        var cv = phrase ? renderPhraseCanvas(phrase) : renderCardCanvas(state.entries[0]);
         if (!cv) return;
         cv.style.width = cv.width + "px";
         cv.style.maxWidth = "none";
