@@ -215,7 +215,7 @@
   function renderIdle() {
     els.result.innerHTML =
       '<section class="card idle-card">' +
-      '<div class="idle-flask">⚗</div>' +
+      '<div class="idle-flask"><img src="assets/brand-icon.png?v=2" alt="工业制万物" /></div>' +
       "<h3>输入英文单词或词组，看看工业上要怎么造</h3>" +
       "<p>元素模式把词拆成元素符号（Ba + 2Na → banana）；化工模式则用常见原料去供应元素：CoO + Fe₂O₃ → coffee + O₂。</p>" +
       '<p class="hint-eq">Co + 2Fe → CoFFee&nbsp;&nbsp;·&nbsp;&nbsp;BaO + Na₂O → banana + O₂</p>' +
