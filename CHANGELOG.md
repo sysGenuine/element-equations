@@ -2,6 +2,16 @@
 
 本项目遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/) 风格，版本号遵循语义化版本。
 
+## [1.5.1] - 2026-12-02
+
+### Fixed
+- 词组产物之间的加号垂直对齐：加号现在与两侧产物单词垂直居中，不再跑到第二个产物的左上角
+  （原因是 \`.product\` 为 flex 布局且默认 \`stretch\`，小字号的加号被拉伸到整行高度后贴顶渲染）。
+- 移动端词组方程式同步修复。
+
+### Tests
+- \`tests/speller.test.js\` 53 项、\`tests/chem.test.js\` 15 项全部通过。
+
 ## [1.5.0] - 2026-12-02
 
 ### Added
