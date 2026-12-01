@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>元素方程式 · 把英文单词写成化学方程式</title>
-<meta name="description" content="输入任意英文单词或词组，用 IUPAC 元素符号拼出一段配平的化学反应方程式。Ba + 2Na → banana。" />
+<title>工业制万物 · 把英文单词写成化学方程式</title>
+<meta name="description" content="工业制万物：输入英文单词，用元素符号或常见工业原料（CuO、H₂O、Fe₂O₃……）把它造出来，自动配平、计算副产物与原子利用率。" />
 <meta name="theme-color" content="#05070d" />
 <link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%20100%20100'%3E%3Crect%20width='100'%20height='100'%20rx='22'%20fill='%23070d13'/%3E%3Ctext%20x='50'%20y='72'%20font-size='62'%20text-anchor='middle'%3E%E2%9A%97%3C/text%3E%3C/svg%3E" />
 <link rel="stylesheet" href="assets/styles.css" />
@@ -18,11 +18,11 @@
 </div>
 
 <header class="topbar">
-  <a class="brand" href="#" aria-label="元素方程式">
+  <a class="brand" href="#" aria-label="工业制万物">
     <span class="brand-icon">⚗</span>
     <span class="brand-text">
-      <strong>元素方程式</strong>
-      <em>Element Equation Lab</em>
+      <strong>工业制万物</strong>
+      <em>Industrial Equation Lab</em>
     </span>
   </a>
   <nav class="topnav">
@@ -33,16 +33,17 @@
 
 <main class="wrap">
   <section class="hero">
-    <p class="eyebrow"><span class="dot"></span> IUPAC 元素符号 · 互动实验室</p>
-    <h1>输入一个词，<br /><span class="grad">让它发生化学反应</span></h1>
-    <p class="lede">元素符号由 1–2 个字母组成，字母还可以重新排列。于是几乎任何英文单词都能变成一段配平的方程式——
-      <code class="inline-eq">Co + 2Fe → coffee</code></p>
+    <p class="eyebrow"><span class="dot"></span> IUPAC 元素符号 · 工业原料 · 互动实验室</p>
+    <h1><span class="grad">工业制万物</span></h1>
+    <p class="hero-sub">输入一个词，让它发生化学反应</p>
+    <p class="lede">元素符号能拼词，工业原料也能入料。看看要几份 CoO 和 Fe₂O₃ 才能造出 coffee——
+      配平、副产物与原子利用率全部算给你看。</p>
 
     <form id="spellForm" class="spell-form" autocomplete="off" novalidate>
       <div class="field">
         <span class="field-icon" aria-hidden="true">⌨</span>
         <input id="wordInput" type="text" maxlength="80" spellcheck="false" autocapitalize="off"
-               placeholder="输入英文单词或词组，例如 banana" aria-label="输入英文单词或词组" />
+               placeholder="输入英文单词或词组，例如 coffee" aria-label="输入英文单词或词组" />
         <button id="clearBtn" class="clear-btn" type="button" aria-label="清空输入" hidden>×</button>
       </div>
       <button class="cta" type="submit">
@@ -53,8 +54,13 @@
     <div class="examples" id="examples" aria-label="示例词语"></div>
 
     <div class="toolrow">
-      <label class="switch" title="关闭后只允许真实元素符号">
-        <input type="checkbox" id="fictionalToggle" checked />
+      <div class="mode-switch" role="group" aria-label="反应模式">
+        <button id="modeElement" class="mode-btn active" type="button">元素模式</button>
+        <button id="modeChemical" class="mode-btn" type="button">化工模式</button>
+      </div>
+      <span class="toolrow-sep" aria-hidden="true"></span>
+      <label class="switch" title="默认关闭：只使用真实元素符号">
+        <input type="checkbox" id="fictionalToggle" />
         <span class="switch-track"><span class="switch-dot"></span></span>
         <span class="switch-text">允许假想元素补位</span>
       </label>
@@ -71,33 +77,40 @@
     <div class="about-grid">
       <article class="about-card">
         <span class="about-num">01</span>
-        <h3>用元素符号拼词</h3>
+        <h3>元素符号拼词</h3>
         <p>每种元素都有 1–2 个字母的符号（H、Na、Fe……）。元素符号不必按单词顺序出现：
-           <b>Co + 2Fe</b> 的字母串是 <b>cofefe</b>，重新排列后正好是 <b>coffee</b>；
-           也有恰好按顺序拼出的读法，比如 <b>Ba + 2Na → banana</b>。</p>
+           <b>Co + 2Fe</b> 的字母串是 <b>cofefe</b>，重新排列后正好是 <b>coffee</b>。
+           产物按元素符号的大小写书写：<b>Co + 2Fe → CoFFee</b>。</p>
       </article>
       <article class="about-card">
         <span class="about-num">02</span>
-        <h3>相同符号合并为系数</h3>
-        <p>连续出现同一个元素时，按化学惯例写成计量数：<code>Na + Na → 2Na</code>。
-           左右两边原子数完全相同，所以方程式天然是配平的。</p>
+        <h3>一元素一颜色</h3>
+        <p>每种元素都有自己的颜色（由原子序数生成，118 种互不相同），反应物和产物字母一一对应，
+           一眼就能看出产物里的每个字母来自哪个元素。</p>
       </article>
       <article class="about-card">
         <span class="about-num">03</span>
+        <h3>化工模式</h3>
+        <p>切换到化工模式后，不再用单质元素，而是拿常见工业原料（CuO、H₂O、Fe₂O₃……）供应产物所需的元素；
+           多余原子变成副产物，并实时计算原子利用率。</p>
+      </article>
+      <article class="about-card">
+        <span class="about-num">04</span>
         <h3>假想元素补位</h3>
-        <p>字母可以重排后，大部分词都能用真实元素拼出。但 <b>J</b>、<b>Q</b> 从未出现在任何元素符号中，
-           A、D、E、G、L、M、R、T、X、Z 也没有单字母符号——像 hello 的 l、jazz 的 j 仍需要
-           红色虚线的「假想元素」补位，才能让任何词都反应。</p>
+        <p>真实元素符号中从未出现 <b>J</b>、<b>Q</b>，A、D、E、G、L、M、R、T、X、Z 也没有单字母符号。
+           默认只用真实元素；拼不出的词可以打开「假想元素补位」——它们不是工业原料，化工模式也不会使用。</p>
       </article>
     </div>
-    <p class="about-note">元素符号、原子序数与相对原子质量参考 IUPAC / PubChem 公开数据；本站仅供娱乐与教学演示。</p>
+    <p class="about-note">元素符号、原子序数与相对原子质量参考 IUPAC / PubChem 公开数据；工业原料与反应路线为概念演示，非真实工艺。仅供娱乐与教学。</p>
   </section>
 </main>
 
 <footer class="footer">
-  <span>元素方程式 · 用化学的方式拼写世界</span>
+  <span>工业制万物 · 用化学的方式拼写世界</span>
   <span class="footer-dot" aria-hidden="true">·</span>
   <button id="footerTable" class="link-btn" type="button">查看元素周期表</button>
+  <span class="footer-dot" aria-hidden="true">·</span>
+  <a class="link-btn" href="CHANGELOG.md">更新日志</a>
   <span class="footer-dot" aria-hidden="true">·</span>
   <span class="footer-note">纯静态页面，可离线打开</span>
 </footer>
@@ -117,7 +130,9 @@
 <noscript><p class="noscript">需要开启 JavaScript 才能看到反应效果。</p></noscript>
 
 <script src="assets/elements.js"></script>
+<script src="assets/feedstocks.js"></script>
 <script src="assets/speller.js"></script>
+<script src="assets/chem.js"></script>
 <script src="assets/app.js"></script>
 </body>
 </html>
