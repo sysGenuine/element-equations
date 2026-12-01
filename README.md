@@ -94,6 +94,10 @@ element-equations/
 │   ├── feedstocks.js     # 工业原料库 + 化学式解析
 │   ├── speller.js        # 元素拆词算法
 │   ├── chem.js           # 化工配方搜索 + 原子利用率
+│   ├── export.js         # 导出图片渲染（自适应画布）
+│   ├── brand-icon.png    # 站点品牌图标
+│   ├── favicon.png       # 浏览器标签页图标
+│   ├── brand-icon-data.js# 导出图用的内嵌小图标
 │   └── app.js            # 交互、渲染与图片导出
 ├── tests/
 │   ├── speller.test.js   # 53 项元素模式测试

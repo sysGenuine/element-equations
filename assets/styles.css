@@ -75,12 +75,12 @@ code, .mono { font-family: var(--font-mono); }
 }
 .brand { display: inline-flex; align-items: center; gap: 12px; }
 .brand-icon {
-  width: 42px; height: 42px; display: grid; place-items: center;
-  font-size: 21px; border-radius: 13px;
-  background: linear-gradient(160deg, rgba(61, 227, 168, 0.18), rgba(119, 176, 255, 0.14));
-  border: 1px solid var(--line-strong);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12), 0 8px 22px -12px rgba(61, 227, 168, 0.7);
+  width: 42px; height: 42px; display: block; overflow: hidden;
+  border-radius: 13px; border: 1px solid var(--line-strong);
+  background: #0a1219;
+  box-shadow: 0 8px 22px -12px rgba(61, 227, 168, 0.55), inset 0 0 0 1px rgba(255, 255, 255, 0.06);
 }
+.brand-icon img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .brand-text { display: flex; flex-direction: column; line-height: 1.15; }
 .brand-text strong { font-size: 17px; letter-spacing: 0.02em; }
 .brand-text em { font-style: normal; font-size: 11px; letter-spacing: 0.16em; color: var(--faint); text-transform: uppercase; }

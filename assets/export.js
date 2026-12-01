@@ -2,6 +2,13 @@
 (function (global) {
   "use strict";
 
+  var brandImg = null;
+  (function preloadBrand() {
+    if (typeof window === "undefined" || !window.BRAND_ICON_DATA) return;
+    brandImg = new window.Image();
+    brandImg.src = window.BRAND_ICON_DATA;
+  })();
+
   function cvFont(size, weight) {
     return (weight || 600) + " " + size + 'px "Cambria","Georgia","Times New Roman",serif';
   }
@@ -156,11 +163,21 @@
     ctx.strokeStyle = "rgba(255,255,255,0.03)"; ctx.lineWidth = 1;
     for (var gx = 0; gx <= W; gx += 34) { ctx.beginPath(); ctx.moveTo(gx, 0); ctx.lineTo(gx, H); ctx.stroke(); }
     for (var gy = 0; gy <= H; gy += 34) { ctx.beginPath(); ctx.moveTo(0, gy); ctx.lineTo(W, gy); ctx.stroke(); }
+    var iconS = 17, iconX = 16, iconY = 9;
+    if (brandImg && brandImg.complete && brandImg.naturalWidth) {
+      ctx.save();
+      roundRectPath(ctx, iconX, iconY, iconS, iconS, 5);
+      ctx.clip();
+      ctx.drawImage(brandImg, iconX, iconY, iconS, iconS);
+      ctx.restore();
+      roundRectPath(ctx, iconX, iconY, iconS, iconS, 5);
+      ctx.strokeStyle = "rgba(255,255,255,0.18)"; ctx.lineWidth = 1; ctx.stroke();
+    }
     ctx.textAlign = "left"; ctx.textBaseline = "alphabetic";
-    ctx.fillStyle = "#eaf5f8"; ctx.font = '600 15px "Microsoft YaHei","PingFang SC",sans-serif';
-    ctx.fillText("⚗ 工业制万物", 16, 25);
+    ctx.fillStyle = "#eaf5f8"; ctx.font = '600 14px "Microsoft YaHei","PingFang SC",sans-serif';
+    ctx.fillText("工业制万物", 39, 22);
     ctx.fillStyle = "#617986"; ctx.font = '400 8px "Microsoft YaHei",sans-serif';
-    ctx.fillText("INDUSTRIAL EQUATION LAB", 17, 36);
+    ctx.fillText("INDUSTRIAL EQUATION LAB", 40, 33);
     var badge = isChem ? "化工模式" : "元素模式";
     ctx.font = '600 9px "Microsoft YaHei",sans-serif';
     var bw = ctx.measureText(badge).width + 16;
