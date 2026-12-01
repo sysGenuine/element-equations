@@ -150,26 +150,37 @@
 
   /* Render the product word using the element symbols' own capitalisation:
      Co + 2Fe -> "CoFFee". Also colour each letter with its source element. */
-  function productParts(sol) {
+  function productLetters(sol) {
     var groups = sol.groups;
     var assign = assignProduct(sol.word, groups);
-    var html = "";
-    var text = "";
+    var out = [];
     for (var p = 0; p < sol.word.length; p++) {
       var gi = assign ? assign[p] : -1;
       var ch = sol.word.charAt(p);
       if (gi >= 0 && groups[gi]) {
         var g = groups[gi];
-        var out = letterCase(g.el, ch);
-        text += out;
-        html += '<span class="pl" data-el="' + esc(g.el.sym) + '"' + elStyle(g.el) +
-          (g.el.fictional ? ' data-fict="1"' : "") +
-          ' title="' + esc(elTitle(g.el)) + '">' + esc(out) + "</span>";
+        out.push({ ch: letterCase(g.el, ch), color: elColor(g.el), el: g.el });
       } else {
-        text += ch;
-        html += '<span class="pl">' + esc(ch) + "</span>";
+        out.push({ ch: ch, color: "#9db1bb", el: null });
       }
     }
+    return out;
+  }
+
+  function productParts(sol) {
+    var letters = productLetters(sol);
+    var html = "";
+    var text = "";
+    letters.forEach(function (l) {
+      text += l.ch;
+      if (l.el) {
+        html += '<span class="pl" data-el="' + esc(l.el.sym) + '"' + elStyle(l.el) +
+          (l.el.fictional ? ' data-fict="1"' : "") +
+          ' title="' + esc(elTitle(l.el)) + '">' + esc(l.ch) + "</span>";
+      } else {
+        html += '<span class="pl">' + esc(l.ch) + "</span>";
+      }
+    });
     return { html: html, text: text };
   }
 
@@ -247,8 +258,9 @@
       html += '<button type="button" class="mini-btn" data-act="cycle" data-i="' + index + '">换一种写法 ↻</button>';
     }
     html += '<button type="button" class="mini-btn" data-act="copy" data-i="' + index + '">复制</button>';
+    html += '<button type="button" class="mini-btn" data-act="export" data-i="' + index + '">导出图片</button>';
     html += "</div></div>";
-    html += eqHTML(sol);
+    html += equationHTML(termsHTML(sol), sol, "");
     html += metricsHTML(sol);
     if (fic) html += fictNoteHTML(sol);
     if (!sol.ordered) html += reorderNoteHTML(sol);
@@ -278,9 +290,8 @@
       '<ul class="err-list">' + items + "</ul>" + hints + "</article>";
   }
 
-  function eqHTML(sol) {
-    var groups = sol.groups;
-    var terms = groups.map(function (g) {
+  function termsHTML(sol) {
+    return sol.groups.map(function (g) {
       var cls = "term" + (g.el.fictional ? " fict" : "");
       var coef = g.count > 1 ? '<span class="coef">' + g.count + "</span>" : "";
       var sym = g.el.fictional
@@ -289,13 +300,21 @@
       return '<span class="' + cls + '"' + elStyle(g.el) + ' title="' + esc(elTitle(g.el)) + '">' + coef +
         '<span class="sym">' + sym + "</span></span>";
     }).join('<span class="op">+</span>');
+  }
 
+  /* Left side = raw materials, right side = product word + byproducts. */
+  function equationHTML(reactantsHTML, sol, byproductsHTML) {
     var product = productParts(sol);
-    return '<div class="equation">' +
-      '<div class="reactants">' + terms + "</div>" +
+    var rhs = '<div class="product" aria-label="' + esc(sol.word) + '">' + product.html + "</div>";
+    if (byproductsHTML) {
+      rhs += '<span class="op eq-op">+</span>' + byproductsHTML +
+        '<span class="bp-hint">副产物</span>';
+    }
+    return '<div class="equation' + (byproductsHTML ? " with-bp" : "") + '">' +
+      '<div class="reactants">' + reactantsHTML + "</div>" +
       '<div class="rhs">' +
-      '<div class="arrow" aria-hidden="true"><span class="arrow-line"></span><span class="arrow-head">→</span></div>' +
-      '<div class="product" aria-label="' + esc(sol.word) + '">' + product.html + "</div>" +
+      '<div class="eq-sign" aria-hidden="true">=</div>' +
+      rhs +
       "</div></div>";
   }
 
@@ -308,6 +327,8 @@
     items.push(metric("分子式", sol.fic ? "—" : esc(speller.formula(sol))));
     items.push(metric("相对分子质量", sol.fic ? "—" : sol.mass.toFixed(2)));
     items.push(metric("原子总数", String(sol.tok)));
+    items.push(metric("原子利用率", "100.0%"));
+    items.push(metric("副产物", "无"));
     items.push(metric("字母顺序", sol.ordered ? "✓ 一致" : "🔀 重排"));
     items.push('<div class="metric"><span class="m-key">配平</span><span class="m-val ok">✓ 左右相等</span></div>');
     return '<div class="metrics">' + items.join("") + "</div>";
@@ -408,26 +429,21 @@
       html += '<button type="button" class="mini-btn" data-act="chem-cycle" data-i="' + index + '">换一种配方 ↻</button>';
     }
     html += '<button type="button" class="mini-btn" data-act="copy" data-i="' + index + '">复制</button>';
+    html += '<button type="button" class="mini-btn" data-act="export" data-i="' + index + '">导出图片</button>';
     html += "</div></div>";
 
-    html += '<div class="equation chem-equation">' +
-      '<div class="reactants">' + plan.reactants.map(feedChip).join('<span class="op">+</span>') + "</div>" +
-      '<div class="rhs">' +
-      '<div class="arrow" aria-hidden="true"><span class="arrow-line"></span><span class="arrow-head">→</span></div>' +
-      '<div class="product" aria-label="' + esc(sol.word) + '">' + product.html + "</div>" +
-      "</div></div>";
-
-    html += '<div class="byproduct-line"><span class="bp-label">副产物</span>' +
-      (mols.length
-        ? mols.map(byproductChip).join('<span class="op">+</span>')
-        : '<span class="bp-none">无 · 完美的原子经济</span>') +
-      "</div>";
+    html += equationHTML(
+      plan.reactants.map(feedChip).join('<span class="op">+</span>'),
+      sol,
+      mols.length ? mols.map(byproductChip).join('<span class="op eq-op">+</span>') : ""
+    );
 
     var items = [];
     items.push(metric("原料", plan.reactants.length + " 种"));
     items.push(metric("产物原子", String(plan.productAtoms)));
     items.push(metric("原料原子", String(plan.totalAtoms)));
     items.push(metric("原子利用率", utilPct.toFixed(1) + "%"));
+    items.push(metric("副产物原子", String(plan.byproductAtoms)));
     items.push('<div class="metric"><span class="m-key">配平</span><span class="m-val ok">✓ 已配平</span></div>');
     html += '<div class="metrics">' + items.join("") + "</div>";
 
@@ -682,6 +698,193 @@
     }
   }
 
+
+  /* ------------------------------------------------------------------ */
+  /* export to PNG (canvas)                                              */
+  /* ------------------------------------------------------------------ */
+  function cvFont(size, weight) {
+    return (weight || 600) + " " + size + 'px "Cambria","Georgia","Times New Roman",serif';
+  }
+  function roundRectPath(ctx, x, y, w, h, r) {
+    ctx.beginPath();
+    ctx.moveTo(x + r, y);
+    ctx.arcTo(x + w, y, x + w, y + h, r);
+    ctx.arcTo(x + w, y + h, x, y + h, r);
+    ctx.arcTo(x, y + h, x, y, r);
+    ctx.arcTo(x, y, x + w, y, r);
+    ctx.closePath();
+  }
+  function glow(ctx, x, y, r, color) {
+    var g = ctx.createRadialGradient(x, y, 0, x, y, r);
+    g.addColorStop(0, color);
+    g.addColorStop(1, "rgba(0,0,0,0)");
+    ctx.fillStyle = g;
+    ctx.fillRect(x - r, y - r, r * 2, r * 2);
+  }
+  function tokenFont(kind, size) {
+    return kind === "op" ? '400 ' + Math.round(size * 0.78) + 'px "Segoe UI","Microsoft YaHei",sans-serif'
+      : cvFont(size);
+  }
+  function drawTokens(ctx, tokens, cx, yTop, maxW, size) {
+    var gap = Math.round(size * 0.34);
+    var measured = tokens.map(function (tk) {
+      ctx.font = tokenFont(tk.kind, size);
+      return { tk: tk, w: ctx.measureText(tk.t).width + gap };
+    });
+    if (measured.length) measured[measured.length - 1].w -= gap;
+    var lines = [], line = [], lineW = 0;
+    measured.forEach(function (m) {
+      if (line.length && lineW + m.w > maxW) { lines.push({ items: line, w: lineW - gap }); line = []; lineW = 0; }
+      line.push(m);
+      lineW += m.w;
+    });
+    if (line.length) lines.push({ items: line, w: lineW - gap });
+    var lh = size * 1.5;
+    var y = yTop;
+    lines.forEach(function (ln) {
+      var x = cx - ln.w / 2;
+      ln.items.forEach(function (it) {
+        ctx.font = tokenFont(it.tk.kind, size);
+        ctx.fillStyle = it.tk.kind === "op" ? "#8ba3b0" : (it.tk.color || "#eaf5f8");
+        ctx.textAlign = "left";
+        ctx.textBaseline = "alphabetic";
+        ctx.fillText(it.tk.t, x, y);
+        x += it.w;
+      });
+      y += lh;
+    });
+    return y;
+  }
+  function drawMetricPills(ctx, items, cx, y) {
+    ctx.font = '400 17px "Microsoft YaHei","PingFang SC",sans-serif';
+    var widths = items.map(function (t) { return ctx.measureText(t).width + 34; });
+    var total = widths.reduce(function (a, b) { return a + b; }, 0) + Math.max(0, items.length - 1) * 12;
+    var x = cx - total / 2;
+    items.forEach(function (t, i) {
+      roundRectPath(ctx, x, y, widths[i], 42, 13);
+      ctx.fillStyle = "rgba(255,255,255,0.04)"; ctx.fill();
+      ctx.strokeStyle = "rgba(150,195,215,0.16)"; ctx.lineWidth = 1; ctx.stroke();
+      ctx.fillStyle = "#cfe0e8"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+      ctx.fillText(t, x + widths[i] / 2, y + 22);
+      x += widths[i] + 12;
+    });
+  }
+  function equationTokens(en, sol) {
+    var tokens = [];
+    var isChem = state.mode === "chemical";
+    if (isChem) {
+      var res = plansFor(en, sol);
+      var plan = res && res.ok ? res.plans[en.chemAlt % res.plans.length] : null;
+      if (plan) plan.reactants.forEach(function (r, i) {
+        if (i) tokens.push({ t: "+", kind: "op" });
+        tokens.push({ t: (r.count > 1 ? String(r.count) : "") + r.feed.f, color: "#ffd98f" });
+      });
+      tokens.push({ t: "=", kind: "op" });
+      productLetters(sol).forEach(function (l) { tokens.push({ t: l.ch, color: l.color }); });
+      if (plan) mergedByproducts(plan).forEach(function (m) {
+        tokens.push({ t: "+", kind: "op" });
+        tokens.push({ t: (m.count > 1 ? String(m.count) : "") + m.formula, color: "#b8c9d4" });
+      });
+    } else {
+      sol.groups.forEach(function (g, i) {
+        if (i) tokens.push({ t: "+", kind: "op" });
+        tokens.push({
+          t: (g.count > 1 ? String(g.count) : "") + (g.el.fictional ? g.el.letter.toUpperCase() + "*" : g.el.sym),
+          color: elColor(g.el)
+        });
+      });
+      tokens.push({ t: "=", kind: "op" });
+      productLetters(sol).forEach(function (l) { tokens.push({ t: l.ch, color: l.color }); });
+    }
+    return tokens;
+  }
+  function exportMetrics(en, sol) {
+    if (state.mode === "chemical") {
+      var res = plansFor(en, sol);
+      if (!res || !res.ok) return [];
+      var plan = res.plans[en.chemAlt % res.plans.length];
+      return [
+        "原料 " + plan.reactants.length + " 种",
+        "原子利用率 " + (plan.utilization * 100).toFixed(1) + "%",
+        "副产物原子 " + plan.byproductAtoms
+      ];
+    }
+    return ["分子式 " + speller.formula(sol), "原子利用率 100.0%", "副产物 无"];
+  }
+  function renderCardCanvas(en) {
+    var sol = solutionFor(en);
+    if (!sol) return null;
+    var W = 1280, H = 820, S = 2;
+    var cv = document.createElement("canvas");
+    cv.width = W * S; cv.height = H * S;
+    var ctx = cv.getContext("2d");
+    ctx.scale(S, S);
+    var bg = ctx.createLinearGradient(0, 0, W, H);
+    bg.addColorStop(0, "#0a1219"); bg.addColorStop(0.55, "#070c13"); bg.addColorStop(1, "#05080d");
+    ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H);
+    glow(ctx, 220, -60, 480, "rgba(61,227,168,0.16)");
+    glow(ctx, W - 140, 80, 460, "rgba(119,176,255,0.14)");
+    glow(ctx, W * 0.5, H + 120, 520, "rgba(255,196,107,0.10)");
+    ctx.strokeStyle = "rgba(255,255,255,0.03)"; ctx.lineWidth = 1;
+    for (var gx = 0; gx <= W; gx += 46) { ctx.beginPath(); ctx.moveTo(gx, 0); ctx.lineTo(gx, H); ctx.stroke(); }
+    for (var gy = 0; gy <= H; gy += 46) { ctx.beginPath(); ctx.moveTo(0, gy); ctx.lineTo(W, gy); ctx.stroke(); }
+    ctx.textAlign = "left"; ctx.textBaseline = "alphabetic";
+    ctx.fillStyle = "#eaf5f8"; ctx.font = '600 30px "Microsoft YaHei","PingFang SC",sans-serif';
+    ctx.fillText("⚗ 工业制万物", 56, 76);
+    ctx.fillStyle = "#617986"; ctx.font = '400 14px "Microsoft YaHei",sans-serif';
+    ctx.fillText("INDUSTRIAL EQUATION LAB", 58, 100);
+    var isChem = state.mode === "chemical";
+    var badge = isChem ? "化工模式" : "元素模式";
+    ctx.font = '600 16px "Microsoft YaHei",sans-serif';
+    var bw = ctx.measureText(badge).width + 34;
+    roundRectPath(ctx, W - 56 - bw, 52, bw, 38, 12);
+    ctx.fillStyle = "rgba(61,227,168,0.12)"; ctx.fill();
+    ctx.strokeStyle = "rgba(61,227,168,0.4)"; ctx.stroke();
+    ctx.fillStyle = "#3de3a8"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+    ctx.fillText(badge, W - 56 - bw / 2, 71);
+    var letters = productLetters(sol);
+    ctx.font = '700 82px "Cambria","Georgia",serif';
+    ctx.textAlign = "left"; ctx.textBaseline = "alphabetic";
+    var totalW = 0;
+    letters.forEach(function (l) { totalW += ctx.measureText(l.ch).width; });
+    var sx = (W - totalW) / 2;
+    letters.forEach(function (l) {
+      ctx.fillStyle = l.color;
+      ctx.shadowColor = l.color; ctx.shadowBlur = 22;
+      ctx.fillText(l.ch, sx, 250);
+      ctx.shadowBlur = 0;
+      sx += ctx.measureText(l.ch).width;
+    });
+    ctx.fillStyle = "#617986"; ctx.font = '400 15px "Microsoft YaHei",sans-serif'; ctx.textAlign = "center";
+    ctx.fillText("— 产物 —", W / 2, 302);
+    drawTokens(ctx, equationTokens(en, sol), W / 2, 364, W - 130, 44);
+    drawMetricPills(ctx, exportMetrics(en, sol), W / 2, 520);
+    ctx.textAlign = "center"; ctx.fillStyle = "#8ba3b0"; ctx.font = '400 17px "Microsoft YaHei",sans-serif';
+    ctx.fillText(isChem ? "原子利用率 = 产物原子 ÷ 投料原子 · 副产物写在等号右边"
+      : "每个字母都来自元素符号 · 原子利用率 100%", W / 2, 640);
+    ctx.fillStyle = "#617986"; ctx.font = '400 15px "Microsoft YaHei",sans-serif';
+    ctx.fillText("github.com/sysGenuine/element-equations", W / 2, H - 48);
+    ctx.fillStyle = "#3de3a8";
+    ctx.fillText("工业制万物 · Industrial Equation Lab", W / 2, H - 24);
+    return cv;
+  }
+  function exportCard(en) {
+    var cv = renderCardCanvas(en);
+    if (!cv) { toast("无法导出这张卡片"); return; }
+    cv.toBlob(function (blob) {
+      if (!blob) { toast("导出失败"); return; }
+      var url = URL.createObjectURL(blob);
+      var a = document.createElement("a");
+      a.href = url;
+      a.download = (en.word || "equation").replace(/[^0-9A-Za-z_-]+/g, "_") + "-工业制万物.png";
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(function () { URL.revokeObjectURL(url); }, 2000);
+      toast("图片已导出");
+    }, "image/png");
+  }
+
   /* ------------------------------------------------------------------ */
   /* events                                                              */
   /* ------------------------------------------------------------------ */
@@ -768,6 +971,8 @@
         } else if (act === "chem-alt") {
           en.chemAlt = +btn.getAttribute("data-alt");
           render();
+        } else if (act === "export") {
+          exportCard(en);
         }
         return;
       }
@@ -808,6 +1013,20 @@
     convert(initial, { keepHash: true });
     if (params.table) {
       setTimeout(function () { openTable(); }, 60);
+    }
+    if (params.canvas && state.entries.length) {
+      setTimeout(function () {
+        var cv = renderCardCanvas(state.entries[0]);
+        if (!cv) return;
+        cv.style.width = "100%";
+        cv.style.maxWidth = "1240px";
+        cv.style.display = "block";
+        cv.style.margin = "0 auto";
+        cv.style.borderRadius = "18px";
+        cv.style.boxShadow = "0 30px 80px -40px rgba(0,0,0,0.9)";
+        els.result.innerHTML = "";
+        els.result.appendChild(cv);
+      }, 50);
     }
     els.input.focus();
     try { els.input.setSelectionRange(initial.length, initial.length); } catch (e) {}
