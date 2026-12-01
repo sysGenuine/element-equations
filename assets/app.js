@@ -889,72 +889,18 @@
   function renderCardCanvas(en) {
     var sol = solutionFor(en);
     if (!sol) return null;
-    var W = 1040, H = 340, S = 2;
-    var cv = document.createElement("canvas");
-    cv.width = W * S; cv.height = H * S;
-    var ctx = cv.getContext("2d");
-    ctx.scale(S, S);
-    var bg = ctx.createLinearGradient(0, 0, W, H);
-    bg.addColorStop(0, "#0a1219"); bg.addColorStop(0.55, "#070c13"); bg.addColorStop(1, "#05080d");
-    ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H);
-    glow(ctx, 170, -80, 340, "rgba(61,227,168,0.16)");
-    glow(ctx, W - 120, 130, 360, "rgba(119,176,255,0.13)");
-    ctx.strokeStyle = "rgba(255,255,255,0.03)"; ctx.lineWidth = 1;
-    for (var gx = 0; gx <= W; gx += 40) { ctx.beginPath(); ctx.moveTo(gx, 0); ctx.lineTo(gx, H); ctx.stroke(); }
-    for (var gy = 0; gy <= H; gy += 40) { ctx.beginPath(); ctx.moveTo(0, gy); ctx.lineTo(W, gy); ctx.stroke(); }
+    if (!window.CardExporter) return null;
     var isChem = state.mode === "chemical";
-    ctx.textAlign = "left"; ctx.textBaseline = "alphabetic";
-    ctx.fillStyle = "#eaf5f8"; ctx.font = '600 20px "Microsoft YaHei","PingFang SC",sans-serif';
-    ctx.fillText("⚗ 工业制万物", 32, 36);
-    ctx.fillStyle = "#617986"; ctx.font = '400 9px "Microsoft YaHei",sans-serif';
-    ctx.fillText("INDUSTRIAL EQUATION LAB", 33, 50);
-    var badge = isChem ? "化工模式" : "元素模式";
-    ctx.font = '600 12px "Microsoft YaHei",sans-serif';
-    var bw = ctx.measureText(badge).width + 24;
-    roundRectPath(ctx, W - 32 - bw, 22, bw, 26, 8);
-    ctx.fillStyle = "rgba(61,227,168,0.12)"; ctx.fill();
-    ctx.strokeStyle = "rgba(61,227,168,0.4)"; ctx.stroke();
-    ctx.fillStyle = "#3de3a8"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
-    ctx.fillText(badge, W - 32 - bw / 2, 35);
-    ctx.strokeStyle = "rgba(150,195,215,0.14)";
-    ctx.beginPath(); ctx.moveTo(32, 62); ctx.lineTo(W - 32, 62); ctx.stroke();
-    ctx.beginPath(); ctx.moveTo(286, 78); ctx.lineTo(286, H - 34); ctx.stroke();
-    var letters = productLetters(sol);
-    var size = 50;
-    ctx.font = '700 ' + size + 'px "Cambria","Georgia",serif';
-    var tw = 0;
-    letters.forEach(function (l) { tw += ctx.measureText(l.ch).width; });
-    var maxLeftW = 220;
-    if (tw > maxLeftW) {
-      size = Math.max(26, Math.floor(50 * maxLeftW / tw));
-      ctx.font = '700 ' + size + 'px "Cambria","Georgia",serif';
-      tw = 0;
-      letters.forEach(function (l) { tw += ctx.measureText(l.ch).width; });
-    }
-    var sx = 32 + (maxLeftW - tw) / 2;
-    letters.forEach(function (l) {
-      ctx.fillStyle = l.color;
-      ctx.shadowColor = l.color; ctx.shadowBlur = 16;
-      ctx.fillText(l.ch, sx, 172);
-      ctx.shadowBlur = 0;
-      sx += ctx.measureText(l.ch).width;
+    var note = isChem
+      ? "原子利用率 = 产物原子 ÷ 投料原子 · 副产物写在等号右边"
+      : "每个字母都来自元素符号 · 原子利用率 100%";
+    return window.CardExporter.render({
+      letters: productLetters(sol),
+      tokens: equationTokens(en, sol),
+      metrics: exportMetrics(en, sol),
+      isChem: isChem,
+      note: note
     });
-    ctx.fillStyle = "#617986"; ctx.font = '400 10px "Microsoft YaHei",sans-serif'; ctx.textAlign = "center";
-    ctx.fillText("产 物", 32 + maxLeftW / 2, 196);
-    var rx = 286;
-    var rightCx = (rx + W - 32) / 2;
-    var rightW = W - 32 - rx;
-    var eqBottom = drawTokens(ctx, equationTokens(en, sol), rightCx, 118, rightW, 26);
-    var mY = Math.max(150, eqBottom + 6);
-    drawMetricPills(ctx, exportMetrics(en, sol), rightCx, mY);
-    ctx.textAlign = "center"; ctx.fillStyle = "#8ba3b0"; ctx.font = '400 11px "Microsoft YaHei",sans-serif';
-    ctx.fillText(isChem ? "原子利用率 = 产物原子 ÷ 投料原子 · 副产物写在等号右边"
-      : "每个字母都来自元素符号 · 原子利用率 100%", rightCx, mY + 56);
-    ctx.textAlign = "left"; ctx.fillStyle = "#617986"; ctx.font = '400 10px "Microsoft YaHei",sans-serif';
-    ctx.fillText("github.com/sysGenuine/element-equations", 32, H - 14);
-    ctx.textAlign = "right"; ctx.fillStyle = "#3de3a8";
-    ctx.fillText("工业制万物 · 原子经济", W - 32, H - 14);
-    return cv;
   }
   function exportCard(en) {
     var cv = renderCardCanvas(en);
@@ -1106,14 +1052,14 @@
       setTimeout(function () {
         var cv = renderCardCanvas(state.entries[0]);
         if (!cv) return;
-        cv.style.width = "100%";
-        cv.style.maxWidth = "1240px";
-        cv.style.display = "block";
-        cv.style.margin = "0 auto";
-        cv.style.borderRadius = "18px";
-        cv.style.boxShadow = "0 30px 80px -40px rgba(0,0,0,0.9)";
-        els.result.innerHTML = "";
-        els.result.appendChild(cv);
+        cv.style.width = cv.width + "px";
+        cv.style.maxWidth = "none";
+        cv.style.position = "fixed";
+        cv.style.left = "0";
+        cv.style.top = "0";
+        cv.style.outline = "2px solid #ff00ff";
+        document.body.innerHTML = "";
+        document.body.appendChild(cv);
       }, 50);
     }
     els.input.focus();
