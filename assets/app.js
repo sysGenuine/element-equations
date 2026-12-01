@@ -854,7 +854,7 @@
       });
       tokens.push({ t: "=", kind: "op" });
       if (plan && plan.productCoefficient > 1) tokens.push({ t: String(plan.productCoefficient), color: "#eaf5f8" });
-      productLetters(sol).forEach(function (l) { tokens.push({ t: l.ch, color: l.color }); });
+      tokens.push({ segs: productLetters(sol).map(function (l) { return { t: l.ch, color: l.color }; }) });
       if (plan) mergedByproducts(plan).forEach(function (m) {
         tokens.push({ t: "+", kind: "op" });
         if (m.count > 1) tokens.push({ t: String(m.count), color: "#8ba3b0" });
@@ -869,7 +869,7 @@
         });
       });
       tokens.push({ t: "=", kind: "op" });
-      productLetters(sol).forEach(function (l) { tokens.push({ t: l.ch, color: l.color }); });
+      tokens.push({ segs: productLetters(sol).map(function (l) { return { t: l.ch, color: l.color }; }) });
     }
     return tokens;
   }
