@@ -96,21 +96,44 @@
           if (!merged[c.feed.id]) { merged[c.feed.id] = { feed: c.feed, count: 0 }; mergedOrder.push(c.feed.id); }
           merged[c.feed.id].count += c.count;
         });
-        var reactants = mergedOrder.map(function (id) { return merged[id]; });
-        var sig = reactants.map(function (c) { return c.feed.id + "*" + c.count; }).sort().join("|");
-        if (!sig) return;
+        var baseReactants = mergedOrder.map(function (id) { return merged[id]; });
         var elementFeeds = 0, compoundFeeds = 0;
-        reactants.forEach(function (c) {
+        baseReactants.forEach(function (c) {
           if (c.feed.kind === "element") elementFeeds += 1;
           else compoundFeeds += 1;
         });
         if (requireCompound && compoundFeeds === 0) return;
+
+        /* Byproducts must be full molecules: if a diatomic gas is left with an
+           odd number of atoms, double the whole equation so it becomes O2/H2... */
+        var mult = 1;
+        Object.keys(by).forEach(function (s) {
+          if (DIATOMIC[s] && by[s] % 2 === 1) mult = 2;
+        });
+        var reactants = baseReactants.map(function (c) {
+          return { feed: c.feed, count: c.count * mult };
+        });
+        var scaledBy = {}, byAtomsScaled = 0, molecules = [];
+        Object.keys(by).forEach(function (s) {
+          var n = by[s] * mult;
+          scaledBy[s] = n;
+          byAtomsScaled += n;
+          if (DIATOMIC[s]) {
+            molecules.push({ formula: s + "2", count: n / 2, atoms: n, sym: s });
+          } else {
+            molecules.push({ formula: s, count: n, atoms: n, sym: s });
+          }
+        });
+        var sig = reactants.map(function (c) { return c.feed.id + "*" + c.count; }).sort().join("|");
+        if (!sig) return;
         plans.push({
           reactants: reactants,
-          byproducts: by,
-          byproductAtoms: byAtoms,
-          productAtoms: productAtoms,
-          totalAtoms: total,
+          byproducts: scaledBy,
+          byproductsMolecules: molecules,
+          productCoefficient: mult,
+          byproductAtoms: byAtomsScaled,
+          productAtoms: productAtoms * mult,
+          totalAtoms: total * mult,
           utilization: productAtoms / total,
           elementFeeds: elementFeeds,
           compoundFeeds: compoundFeeds,

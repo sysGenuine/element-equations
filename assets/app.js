@@ -303,9 +303,11 @@
   }
 
   /* Left side = raw materials, right side = product word + byproducts. */
-  function equationHTML(reactantsHTML, sol, byproductsHTML) {
+  function equationHTML(reactantsHTML, sol, byproductsHTML, productCoef) {
     var product = productParts(sol);
-    var rhs = '<div class="product" aria-label="' + esc(sol.word) + '">' + product.html + "</div>";
+    var coef = productCoef && productCoef > 1
+      ? '<span class="coef">' + productCoef + "</span>" : "";
+    var rhs = '<div class="product" aria-label="' + esc(sol.word) + '">' + coef + product.html + "</div>";
     if (byproductsHTML) {
       rhs += '<span class="op eq-op">+</span>' + byproductsHTML +
         '<span class="bp-hint">副产物</span>';
@@ -382,13 +384,7 @@
   }
 
   function mergedByproducts(plan) {
-    var merged = {}, order = [];
-    planner.byproducts(plan.byproducts).forEach(function (m) {
-      if (!merged[m.formula]) { merged[m.formula] = { formula: m.formula, count: 0, atomsPer: m.atoms, atoms: 0 }; order.push(m.formula); }
-      merged[m.formula].count += 1;
-      merged[m.formula].atoms += m.atoms;
-    });
-    return order.map(function (k) { return merged[k]; });
+    return (plan && plan.byproductsMolecules) ? plan.byproductsMolecules : [];
   }
 
   function feedChip(r) {
@@ -435,7 +431,8 @@
     html += equationHTML(
       plan.reactants.map(feedChip).join('<span class="op">+</span>'),
       sol,
-      mols.length ? mols.map(byproductChip).join('<span class="op eq-op">+</span>') : ""
+      mols.length ? mols.map(byproductChip).join('<span class="op eq-op">+</span>') : "",
+      plan.productCoefficient
     );
 
     var items = [];
@@ -448,7 +445,11 @@
     html += '<div class="metrics">' + items.join("") + "</div>";
 
     html += '<div class="chem-note">🏭 化工模式：用常见工业原料供应产物所需的元素，多余原子记为副产物；' +
-      "原子利用率 = 产物原子 ÷ 投料原子。数值用于演示，不代表真实工艺。</div>";
+      "原子利用率 = 产物原子 ÷ 投料原子。" +
+      (plan.productCoefficient > 1
+        ? " 为使副产物是完整分子（如 O₂），方程式已整体 ×" + plan.productCoefficient + "。"
+        : "") +
+      " 数值用于演示，不代表真实工艺。</div>";
 
     html += '<div class="chem-element-line">元素读法：' + sol.groups.map(function (g) {
       return speller.termText(g);
@@ -508,11 +509,11 @@
     var lhs = plan.reactants.map(function (r) {
       return (r.count > 1 ? r.count : "") + r.feed.f;
     }).join(" + ");
-    var rhs = productParts(sol).text;
+    var rhs = (plan.productCoefficient > 1 ? plan.productCoefficient : "") + productParts(sol).text;
     var bps = mergedByproducts(plan).map(function (m) {
       return (m.count > 1 ? m.count : "") + m.formula;
     }).join(" + ");
-    return lhs + " → " + rhs + (bps ? " + " + bps : "");
+    return lhs + " = " + rhs + (bps ? " + " + bps : "");
   }
   function equationText(en) {
     return state.mode === "chemical" ? chemicalText(en) : elementText(en);
@@ -756,17 +757,17 @@
     return y;
   }
   function drawMetricPills(ctx, items, cx, y) {
-    ctx.font = '400 17px "Microsoft YaHei","PingFang SC",sans-serif';
-    var widths = items.map(function (t) { return ctx.measureText(t).width + 34; });
-    var total = widths.reduce(function (a, b) { return a + b; }, 0) + Math.max(0, items.length - 1) * 12;
+    ctx.font = '400 15px "Microsoft YaHei","PingFang SC",sans-serif';
+    var widths = items.map(function (t) { return ctx.measureText(t).width + 28; });
+    var total = widths.reduce(function (a, b) { return a + b; }, 0) + Math.max(0, items.length - 1) * 10;
     var x = cx - total / 2;
     items.forEach(function (t, i) {
-      roundRectPath(ctx, x, y, widths[i], 42, 13);
+      roundRectPath(ctx, x, y, widths[i], 36, 11);
       ctx.fillStyle = "rgba(255,255,255,0.04)"; ctx.fill();
       ctx.strokeStyle = "rgba(150,195,215,0.16)"; ctx.lineWidth = 1; ctx.stroke();
       ctx.fillStyle = "#cfe0e8"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
-      ctx.fillText(t, x + widths[i] / 2, y + 22);
-      x += widths[i] + 12;
+      ctx.fillText(t, x + widths[i] / 2, y + 19);
+      x += widths[i] + 10;
     });
   }
   function equationTokens(en, sol) {
@@ -780,6 +781,7 @@
         tokens.push({ t: (r.count > 1 ? String(r.count) : "") + r.feed.f, color: "#ffd98f" });
       });
       tokens.push({ t: "=", kind: "op" });
+      if (plan && plan.productCoefficient > 1) tokens.push({ t: String(plan.productCoefficient), color: "#eaf5f8" });
       productLetters(sol).forEach(function (l) { tokens.push({ t: l.ch, color: l.color }); });
       if (plan) mergedByproducts(plan).forEach(function (m) {
         tokens.push({ t: "+", kind: "op" });
@@ -814,7 +816,7 @@
   function renderCardCanvas(en) {
     var sol = solutionFor(en);
     if (!sol) return null;
-    var W = 1280, H = 820, S = 2;
+    var W = 1200, H = 560, S = 2;
     var cv = document.createElement("canvas");
     cv.width = W * S; cv.height = H * S;
     var ctx = cv.getContext("2d");
@@ -829,21 +831,21 @@
     for (var gx = 0; gx <= W; gx += 46) { ctx.beginPath(); ctx.moveTo(gx, 0); ctx.lineTo(gx, H); ctx.stroke(); }
     for (var gy = 0; gy <= H; gy += 46) { ctx.beginPath(); ctx.moveTo(0, gy); ctx.lineTo(W, gy); ctx.stroke(); }
     ctx.textAlign = "left"; ctx.textBaseline = "alphabetic";
-    ctx.fillStyle = "#eaf5f8"; ctx.font = '600 30px "Microsoft YaHei","PingFang SC",sans-serif';
-    ctx.fillText("⚗ 工业制万物", 56, 76);
-    ctx.fillStyle = "#617986"; ctx.font = '400 14px "Microsoft YaHei",sans-serif';
-    ctx.fillText("INDUSTRIAL EQUATION LAB", 58, 100);
+    ctx.fillStyle = "#eaf5f8"; ctx.font = '600 25px "Microsoft YaHei","PingFang SC",sans-serif';
+    ctx.fillText("⚗ 工业制万物", 48, 60);
+    ctx.fillStyle = "#617986"; ctx.font = '400 12px "Microsoft YaHei",sans-serif';
+    ctx.fillText("INDUSTRIAL EQUATION LAB", 50, 80);
     var isChem = state.mode === "chemical";
     var badge = isChem ? "化工模式" : "元素模式";
     ctx.font = '600 16px "Microsoft YaHei",sans-serif';
     var bw = ctx.measureText(badge).width + 34;
-    roundRectPath(ctx, W - 56 - bw, 52, bw, 38, 12);
+    roundRectPath(ctx, W - 48 - bw, 36, bw, 34, 11);
     ctx.fillStyle = "rgba(61,227,168,0.12)"; ctx.fill();
     ctx.strokeStyle = "rgba(61,227,168,0.4)"; ctx.stroke();
     ctx.fillStyle = "#3de3a8"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
-    ctx.fillText(badge, W - 56 - bw / 2, 71);
+    ctx.fillText(badge, W - 48 - bw / 2, 53);
     var letters = productLetters(sol);
-    ctx.font = '700 82px "Cambria","Georgia",serif';
+    ctx.font = '700 64px "Cambria","Georgia",serif';
     ctx.textAlign = "left"; ctx.textBaseline = "alphabetic";
     var totalW = 0;
     letters.forEach(function (l) { totalW += ctx.measureText(l.ch).width; });
@@ -851,21 +853,21 @@
     letters.forEach(function (l) {
       ctx.fillStyle = l.color;
       ctx.shadowColor = l.color; ctx.shadowBlur = 22;
-      ctx.fillText(l.ch, sx, 250);
+      ctx.fillText(l.ch, sx, 190);
       ctx.shadowBlur = 0;
       sx += ctx.measureText(l.ch).width;
     });
-    ctx.fillStyle = "#617986"; ctx.font = '400 15px "Microsoft YaHei",sans-serif'; ctx.textAlign = "center";
-    ctx.fillText("— 产物 —", W / 2, 302);
-    drawTokens(ctx, equationTokens(en, sol), W / 2, 364, W - 130, 44);
-    drawMetricPills(ctx, exportMetrics(en, sol), W / 2, 520);
-    ctx.textAlign = "center"; ctx.fillStyle = "#8ba3b0"; ctx.font = '400 17px "Microsoft YaHei",sans-serif';
+    ctx.fillStyle = "#617986"; ctx.font = '400 12px "Microsoft YaHei",sans-serif'; ctx.textAlign = "center";
+    ctx.fillText("— 产物 —", W / 2, 220);
+    drawTokens(ctx, equationTokens(en, sol), W / 2, 272, W - 110, 34);
+    drawMetricPills(ctx, exportMetrics(en, sol), W / 2, 384);
+    ctx.textAlign = "center"; ctx.fillStyle = "#8ba3b0"; ctx.font = '400 14px "Microsoft YaHei",sans-serif';
     ctx.fillText(isChem ? "原子利用率 = 产物原子 ÷ 投料原子 · 副产物写在等号右边"
-      : "每个字母都来自元素符号 · 原子利用率 100%", W / 2, 640);
-    ctx.fillStyle = "#617986"; ctx.font = '400 15px "Microsoft YaHei",sans-serif';
-    ctx.fillText("github.com/sysGenuine/element-equations", W / 2, H - 48);
+      : "每个字母都来自元素符号 · 原子利用率 100%", W / 2, 452);
+    ctx.fillStyle = "#617986"; ctx.font = '400 13px "Microsoft YaHei",sans-serif';
+    ctx.fillText("github.com/sysGenuine/element-equations", W / 2, H - 40);
     ctx.fillStyle = "#3de3a8";
-    ctx.fillText("工业制万物 · Industrial Equation Lab", W / 2, H - 24);
+    ctx.fillText("工业制万物 · Industrial Equation Lab", W / 2, H - 18);
     return cv;
   }
   function exportCard(en) {

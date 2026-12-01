@@ -48,6 +48,14 @@ words.forEach((w) => {
     let fedAtoms = 0;
     Object.keys(fed).forEach((s) => { fedAtoms += fed[s]; });
     if (fedAtoms !== p.totalAtoms) balanceOk = false;
+    // byproducts must be molecules, never a bare diatomic atom
+    const diatomic = { H: 1, N: 1, O: 1, F: 1, Cl: 1, Br: 1, I: 1 };
+    p.byproductsMolecules.forEach((m) => {
+      if (diatomic[m.formula] && m.formula.length === 1) balanceOk = false;
+      if (diatomic[m.formula]) balanceOk = false;
+    });
+    // atom balance with coefficients: fed = productCoeff * product unit + byproducts
+    if (fedAtoms !== p.productAtoms + p.byproductAtoms) balanceOk = false;
     // every product element must be supplied
     Object.keys(countsOfSolution(sp.solve(w, { allowFictional: false }).best)).forEach((s) => { if (!fed[s]) balanceOk = false; });
   });
@@ -67,12 +75,17 @@ check("coffee atom utilization is decent (>= 60%)", coffee.ok && coffee.plans[0]
   coffee.ok ? (coffee.plans[0].utilization * 100).toFixed(1) + "%" : "no plan");
 check("coffee plan has byproducts or 100% utilization",
   coffee.ok && (coffee.plans[0].byproductAtoms > 0 || coffee.plans[0].utilization === 1));
-check("coffee byproducts are built from leftover atoms", coffee.ok && (() => {
+check("coffee byproducts are molecules (O2, not O)", coffee.ok && coffee.plans[0].byproductsMolecules.every((m) => m.formula !== "O"), 
+  coffee.ok ? JSON.stringify(coffee.plans[0].byproductsMolecules) : "no plan");
+check("coffee equation is integer-balanced", coffee.ok && (() => {
   const p = coffee.plans[0];
-  const mols = planner.byproducts(p.byproducts);
-  let atoms = 0;
-  mols.forEach((m) => { atoms += m.atoms; });
-  return atoms === p.byproductAtoms && mols.length > 0;
+  const fed = {};
+  p.reactants.forEach((r) => Object.keys(r.feed.comp).forEach((s) => { fed[s] = (fed[s] || 0) + r.feed.comp[s] * r.count; }));
+  let fedAtoms = 0;
+  Object.keys(fed).forEach((s) => { fedAtoms += fed[s]; });
+  let bpAtoms = 0;
+  p.byproductsMolecules.forEach((m) => { bpAtoms += m.atoms; });
+  return fedAtoms === p.productAtoms + bpAtoms && bpAtoms === p.byproductAtoms;
 })());
 
 const xenon = planFor("xenon");
