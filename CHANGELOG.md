@@ -2,6 +2,15 @@
 
 本项目遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/) 风格，版本号遵循语义化版本。
 
+## [1.4.5] - 2026-12-02
+
+### Fixed
+- 修复导出图片左侧灰字「产 物」与产物单词底部重叠的问题：标签下移并加大与单词的间距，
+  画布高度相应增加约 8px（coffee 卡片约 519×177，2× 输出 1038×354）。
+
+### Tests
+- \`tests/speller.test.js\` 53 项、\`tests/chem.test.js\` 15 项全部通过。
+
 ## [1.4.4] - 2026-12-02
 
 ### Changed

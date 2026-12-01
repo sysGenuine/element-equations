@@ -148,7 +148,7 @@
     var eqBottom = eqTop + (eqInfo.lines - 1) * lineH;
     var mY = eqBottom + 20;
     var noteY = mY + 24 + 8;
-    var H = Math.max(170, noteY + 26);
+    var H = Math.max(178, noteY + 26);
     var W = Math.max(520, 16 + leftW + 16 + rightW + 16);
     var S = 2;
     var cv = document.createElement("canvas");
@@ -201,7 +201,7 @@
       for (var q2 = 0; q2 < letters.length; q2++) tw += ctx.measureText(letters[q2].ch).width;
     }
     var sx = 16 + (leftW - tw) / 2;
-    var baseline = Math.round(H * 0.60);
+    var baseline = Math.round(H * 0.55);
     for (var li = 0; li < letters.length; li++) {
       ctx.fillStyle = letters[li].color;
       ctx.shadowColor = letters[li].color; ctx.shadowBlur = 12;
@@ -210,7 +210,7 @@
       sx += ctx.measureText(letters[li].ch).width;
     }
     ctx.fillStyle = "#617986"; ctx.font = '400 8px "Microsoft YaHei",sans-serif'; ctx.textAlign = "center";
-    ctx.fillText("产 物", 16 + leftW / 2, baseline + 13);
+    ctx.fillText("产 物", 16 + leftW / 2, baseline + Math.round(pSize * 0.5) + 10);
     var rx = divX + 8;
     var rightCx = (rx + W - 16) / 2;
     var rightW2 = W - 16 - rx;
