@@ -74,6 +74,31 @@
     return feedData && feedData.formulaHTML ? feedData.formulaHTML(f) : esc(f);
   }
 
+  /* Formula with every element symbol in its own colour (matches the product). */
+  function formulaColoredHTML(formula) {
+    var out = "";
+    var i = 0;
+    while (i < formula.length) {
+      var ch = formula.charAt(i);
+      if (ch >= "A" && ch <= "Z") {
+        var sym = ch;
+        i++;
+        if (i < formula.length && formula.charAt(i) >= "a" && formula.charAt(i) <= "z") { sym += formula.charAt(i); i++; }
+        var el = ELEMENT_BY_SYM[sym];
+        out += '<span class="fe"' + (el ? elStyle(el) : "") + ">" + esc(sym) + "</span>";
+      } else if (ch >= "0" && ch <= "9") {
+        var num = ch;
+        i++;
+        while (i < formula.length && formula.charAt(i) >= "0" && formula.charAt(i) <= "9") { num += formula.charAt(i); i++; }
+        out += "<sub>" + esc(num) + "</sub>";
+      } else {
+        out += '<span class="fg">' + esc(ch) + "</span>";
+        i++;
+      }
+    }
+    return out;
+  }
+
   /* ------------------------------------------------------------------ */
   /* analysis                                                            */
   /* ------------------------------------------------------------------ */
@@ -391,12 +416,12 @@
     return '<span class="feed-chip' + (r.feed.kind === "element" ? " feed-elem" : "") +
       '" title="' + esc(r.feed.n + " · " + r.feed.f) + '">' +
       (r.count > 1 ? '<span class="coef">' + r.count + "</span>" : "") +
-      '<span class="ff">' + formulaHTML(r.feed.f) + "</span></span>";
+      '<span class="ff">' + formulaColoredHTML(r.feed.f) + "</span></span>";
   }
   function byproductChip(m) {
     return '<span class="bp-chip" title="副产物 · ' + esc(m.formula) + '">' +
       (m.count > 1 ? '<span class="coef">' + m.count + "</span>" : "") +
-      '<span class="ff">' + formulaHTML(m.formula) + "</span></span>";
+      '<span class="ff">' + formulaColoredHTML(m.formula) + "</span></span>";
   }
 
   function chemCardHTML(en, index) {
@@ -726,11 +751,59 @@
     return kind === "op" ? '400 ' + Math.round(size * 0.78) + 'px "Segoe UI","Microsoft YaHei",sans-serif'
       : cvFont(size);
   }
+  function canvasFormulaSegs(formula) {
+    var out = [];
+    var i = 0;
+    while (i < formula.length) {
+      var ch = formula.charAt(i);
+      if (ch >= "A" && ch <= "Z") {
+        var sym = ch;
+        i++;
+        if (i < formula.length && formula.charAt(i) >= "a" && formula.charAt(i) <= "z") { sym += formula.charAt(i); i++; }
+        var el = ELEMENT_BY_SYM[sym];
+        out.push({ t: sym, color: el ? elColor(el) : "#eaf5f8" });
+      } else if (ch >= "0" && ch <= "9") {
+        var num = ch;
+        i++;
+        while (i < formula.length && formula.charAt(i) >= "0" && formula.charAt(i) <= "9") { num += formula.charAt(i); i++; }
+        out.push({ t: num, color: "#8ba3b0", small: true });
+      } else {
+        out.push({ t: ch, color: "#8ba3b0" });
+        i++;
+      }
+    }
+    return out;
+  }
+  function canvasTokenWidth(ctx, tk, size) {
+    if (tk.segs) {
+      var w = 0;
+      tk.segs.forEach(function (s) {
+        ctx.font = s.small ? '600 ' + Math.round(size * 0.62) + 'px "Cambria","Georgia",serif' : cvFont(size);
+        w += ctx.measureText(s.t).width;
+      });
+      return w;
+    }
+    ctx.font = tokenFont(tk.kind, size);
+    return ctx.measureText(tk.t).width;
+  }
+  function canvasDrawToken(ctx, tk, x, y, size) {
+    if (tk.segs) {
+      tk.segs.forEach(function (s) {
+        ctx.font = s.small ? '600 ' + Math.round(size * 0.62) + 'px "Cambria","Georgia",serif' : cvFont(size);
+        ctx.fillStyle = s.color || "#eaf5f8";
+        ctx.fillText(s.t, x, s.small ? y + size * 0.16 : y);
+        x += ctx.measureText(s.t).width;
+      });
+      return;
+    }
+    ctx.font = tokenFont(tk.kind, size);
+    ctx.fillStyle = tk.kind === "op" ? "#8ba3b0" : (tk.color || "#eaf5f8");
+    ctx.fillText(tk.t, x, y);
+  }
   function drawTokens(ctx, tokens, cx, yTop, maxW, size) {
-    var gap = Math.round(size * 0.34);
+    var gap = Math.round(size * 0.36);
     var measured = tokens.map(function (tk) {
-      ctx.font = tokenFont(tk.kind, size);
-      return { tk: tk, w: ctx.measureText(tk.t).width + gap };
+      return { tk: tk, w: canvasTokenWidth(ctx, tk, size) + gap };
     });
     if (measured.length) measured[measured.length - 1].w -= gap;
     var lines = [], line = [], lineW = 0;
@@ -745,11 +818,9 @@
     lines.forEach(function (ln) {
       var x = cx - ln.w / 2;
       ln.items.forEach(function (it) {
-        ctx.font = tokenFont(it.tk.kind, size);
-        ctx.fillStyle = it.tk.kind === "op" ? "#8ba3b0" : (it.tk.color || "#eaf5f8");
         ctx.textAlign = "left";
         ctx.textBaseline = "alphabetic";
-        ctx.fillText(it.tk.t, x, y);
+        canvasDrawToken(ctx, it.tk, x, y, size);
         x += it.w;
       });
       y += lh;
@@ -757,17 +828,17 @@
     return y;
   }
   function drawMetricPills(ctx, items, cx, y) {
-    ctx.font = '400 15px "Microsoft YaHei","PingFang SC",sans-serif';
-    var widths = items.map(function (t) { return ctx.measureText(t).width + 28; });
-    var total = widths.reduce(function (a, b) { return a + b; }, 0) + Math.max(0, items.length - 1) * 10;
+    ctx.font = '400 12.5px "Microsoft YaHei","PingFang SC",sans-serif';
+    var widths = items.map(function (t) { return ctx.measureText(t).width + 22; });
+    var total = widths.reduce(function (a, b) { return a + b; }, 0) + Math.max(0, items.length - 1) * 8;
     var x = cx - total / 2;
     items.forEach(function (t, i) {
-      roundRectPath(ctx, x, y, widths[i], 36, 11);
+      roundRectPath(ctx, x, y, widths[i], 30, 9);
       ctx.fillStyle = "rgba(255,255,255,0.04)"; ctx.fill();
       ctx.strokeStyle = "rgba(150,195,215,0.16)"; ctx.lineWidth = 1; ctx.stroke();
       ctx.fillStyle = "#cfe0e8"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
-      ctx.fillText(t, x + widths[i] / 2, y + 19);
-      x += widths[i] + 10;
+      ctx.fillText(t, x + widths[i] / 2, y + 16);
+      x += widths[i] + 8;
     });
   }
   function equationTokens(en, sol) {
@@ -778,14 +849,16 @@
       var plan = res && res.ok ? res.plans[en.chemAlt % res.plans.length] : null;
       if (plan) plan.reactants.forEach(function (r, i) {
         if (i) tokens.push({ t: "+", kind: "op" });
-        tokens.push({ t: (r.count > 1 ? String(r.count) : "") + r.feed.f, color: "#ffd98f" });
+        if (r.count > 1) tokens.push({ t: String(r.count), color: "#ffd98f" });
+        tokens.push({ segs: canvasFormulaSegs(r.feed.f) });
       });
       tokens.push({ t: "=", kind: "op" });
       if (plan && plan.productCoefficient > 1) tokens.push({ t: String(plan.productCoefficient), color: "#eaf5f8" });
       productLetters(sol).forEach(function (l) { tokens.push({ t: l.ch, color: l.color }); });
       if (plan) mergedByproducts(plan).forEach(function (m) {
         tokens.push({ t: "+", kind: "op" });
-        tokens.push({ t: (m.count > 1 ? String(m.count) : "") + m.formula, color: "#b8c9d4" });
+        if (m.count > 1) tokens.push({ t: String(m.count), color: "#8ba3b0" });
+        tokens.push({ segs: canvasFormulaSegs(m.formula) });
       });
     } else {
       sol.groups.forEach(function (g, i) {
@@ -816,7 +889,7 @@
   function renderCardCanvas(en) {
     var sol = solutionFor(en);
     if (!sol) return null;
-    var W = 1200, H = 560, S = 2;
+    var W = 1040, H = 340, S = 2;
     var cv = document.createElement("canvas");
     cv.width = W * S; cv.height = H * S;
     var ctx = cv.getContext("2d");
@@ -824,50 +897,63 @@
     var bg = ctx.createLinearGradient(0, 0, W, H);
     bg.addColorStop(0, "#0a1219"); bg.addColorStop(0.55, "#070c13"); bg.addColorStop(1, "#05080d");
     ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H);
-    glow(ctx, 220, -60, 480, "rgba(61,227,168,0.16)");
-    glow(ctx, W - 140, 80, 460, "rgba(119,176,255,0.14)");
-    glow(ctx, W * 0.5, H + 120, 520, "rgba(255,196,107,0.10)");
+    glow(ctx, 170, -80, 340, "rgba(61,227,168,0.16)");
+    glow(ctx, W - 120, 130, 360, "rgba(119,176,255,0.13)");
     ctx.strokeStyle = "rgba(255,255,255,0.03)"; ctx.lineWidth = 1;
-    for (var gx = 0; gx <= W; gx += 46) { ctx.beginPath(); ctx.moveTo(gx, 0); ctx.lineTo(gx, H); ctx.stroke(); }
-    for (var gy = 0; gy <= H; gy += 46) { ctx.beginPath(); ctx.moveTo(0, gy); ctx.lineTo(W, gy); ctx.stroke(); }
-    ctx.textAlign = "left"; ctx.textBaseline = "alphabetic";
-    ctx.fillStyle = "#eaf5f8"; ctx.font = '600 25px "Microsoft YaHei","PingFang SC",sans-serif';
-    ctx.fillText("⚗ 工业制万物", 48, 60);
-    ctx.fillStyle = "#617986"; ctx.font = '400 12px "Microsoft YaHei",sans-serif';
-    ctx.fillText("INDUSTRIAL EQUATION LAB", 50, 80);
+    for (var gx = 0; gx <= W; gx += 40) { ctx.beginPath(); ctx.moveTo(gx, 0); ctx.lineTo(gx, H); ctx.stroke(); }
+    for (var gy = 0; gy <= H; gy += 40) { ctx.beginPath(); ctx.moveTo(0, gy); ctx.lineTo(W, gy); ctx.stroke(); }
     var isChem = state.mode === "chemical";
+    ctx.textAlign = "left"; ctx.textBaseline = "alphabetic";
+    ctx.fillStyle = "#eaf5f8"; ctx.font = '600 20px "Microsoft YaHei","PingFang SC",sans-serif';
+    ctx.fillText("⚗ 工业制万物", 32, 36);
+    ctx.fillStyle = "#617986"; ctx.font = '400 9px "Microsoft YaHei",sans-serif';
+    ctx.fillText("INDUSTRIAL EQUATION LAB", 33, 50);
     var badge = isChem ? "化工模式" : "元素模式";
-    ctx.font = '600 16px "Microsoft YaHei",sans-serif';
-    var bw = ctx.measureText(badge).width + 34;
-    roundRectPath(ctx, W - 48 - bw, 36, bw, 34, 11);
+    ctx.font = '600 12px "Microsoft YaHei",sans-serif';
+    var bw = ctx.measureText(badge).width + 24;
+    roundRectPath(ctx, W - 32 - bw, 22, bw, 26, 8);
     ctx.fillStyle = "rgba(61,227,168,0.12)"; ctx.fill();
     ctx.strokeStyle = "rgba(61,227,168,0.4)"; ctx.stroke();
     ctx.fillStyle = "#3de3a8"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
-    ctx.fillText(badge, W - 48 - bw / 2, 53);
+    ctx.fillText(badge, W - 32 - bw / 2, 35);
+    ctx.strokeStyle = "rgba(150,195,215,0.14)";
+    ctx.beginPath(); ctx.moveTo(32, 62); ctx.lineTo(W - 32, 62); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(286, 78); ctx.lineTo(286, H - 34); ctx.stroke();
     var letters = productLetters(sol);
-    ctx.font = '700 64px "Cambria","Georgia",serif';
-    ctx.textAlign = "left"; ctx.textBaseline = "alphabetic";
-    var totalW = 0;
-    letters.forEach(function (l) { totalW += ctx.measureText(l.ch).width; });
-    var sx = (W - totalW) / 2;
+    var size = 50;
+    ctx.font = '700 ' + size + 'px "Cambria","Georgia",serif';
+    var tw = 0;
+    letters.forEach(function (l) { tw += ctx.measureText(l.ch).width; });
+    var maxLeftW = 220;
+    if (tw > maxLeftW) {
+      size = Math.max(26, Math.floor(50 * maxLeftW / tw));
+      ctx.font = '700 ' + size + 'px "Cambria","Georgia",serif';
+      tw = 0;
+      letters.forEach(function (l) { tw += ctx.measureText(l.ch).width; });
+    }
+    var sx = 32 + (maxLeftW - tw) / 2;
     letters.forEach(function (l) {
       ctx.fillStyle = l.color;
-      ctx.shadowColor = l.color; ctx.shadowBlur = 22;
-      ctx.fillText(l.ch, sx, 190);
+      ctx.shadowColor = l.color; ctx.shadowBlur = 16;
+      ctx.fillText(l.ch, sx, 172);
       ctx.shadowBlur = 0;
       sx += ctx.measureText(l.ch).width;
     });
-    ctx.fillStyle = "#617986"; ctx.font = '400 12px "Microsoft YaHei",sans-serif'; ctx.textAlign = "center";
-    ctx.fillText("— 产物 —", W / 2, 220);
-    drawTokens(ctx, equationTokens(en, sol), W / 2, 272, W - 110, 34);
-    drawMetricPills(ctx, exportMetrics(en, sol), W / 2, 384);
-    ctx.textAlign = "center"; ctx.fillStyle = "#8ba3b0"; ctx.font = '400 14px "Microsoft YaHei",sans-serif';
+    ctx.fillStyle = "#617986"; ctx.font = '400 10px "Microsoft YaHei",sans-serif'; ctx.textAlign = "center";
+    ctx.fillText("产 物", 32 + maxLeftW / 2, 196);
+    var rx = 286;
+    var rightCx = (rx + W - 32) / 2;
+    var rightW = W - 32 - rx;
+    var eqBottom = drawTokens(ctx, equationTokens(en, sol), rightCx, 118, rightW, 26);
+    var mY = Math.max(150, eqBottom + 6);
+    drawMetricPills(ctx, exportMetrics(en, sol), rightCx, mY);
+    ctx.textAlign = "center"; ctx.fillStyle = "#8ba3b0"; ctx.font = '400 11px "Microsoft YaHei",sans-serif';
     ctx.fillText(isChem ? "原子利用率 = 产物原子 ÷ 投料原子 · 副产物写在等号右边"
-      : "每个字母都来自元素符号 · 原子利用率 100%", W / 2, 452);
-    ctx.fillStyle = "#617986"; ctx.font = '400 13px "Microsoft YaHei",sans-serif';
-    ctx.fillText("github.com/sysGenuine/element-equations", W / 2, H - 40);
-    ctx.fillStyle = "#3de3a8";
-    ctx.fillText("工业制万物 · Industrial Equation Lab", W / 2, H - 18);
+      : "每个字母都来自元素符号 · 原子利用率 100%", rightCx, mY + 56);
+    ctx.textAlign = "left"; ctx.fillStyle = "#617986"; ctx.font = '400 10px "Microsoft YaHei",sans-serif';
+    ctx.fillText("github.com/sysGenuine/element-equations", 32, H - 14);
+    ctx.textAlign = "right"; ctx.fillStyle = "#3de3a8";
+    ctx.fillText("工业制万物 · 原子经济", W - 32, H - 14);
     return cv;
   }
   function exportCard(en) {
