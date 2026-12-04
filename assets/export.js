@@ -3,6 +3,7 @@
   "use strict";
 
   var brandImg = null;
+  var activeEqLen = 0;
   (function preloadBrand() {
     if (typeof window === "undefined" || !window.BRAND_ICON_DATA) return;
     brandImg = new window.Image();
@@ -36,7 +37,7 @@
   function tokenWidth(ctx, tk, size) {
     if (!tk.segs && tk.t === "=") {
       ctx.font = tokenFont("op", size);
-      return ctx.measureText("=").width * 3;
+      return activeEqLen > 0 ? activeEqLen : ctx.measureText("=").width * 3;
     }
     if (tk.segs) {
       var w = 0;
@@ -52,14 +53,13 @@
   }
   function drawToken(ctx, tk, x, y, size) {
     if (!tk.segs && tk.t === "=") {
-      ctx.font = tokenFont("op", size);
-      var gw = ctx.measureText("=").width;
+      var len = activeEqLen > 0 ? activeEqLen : size * 1.4;
+      var th = Math.max(2, Math.round(size * 0.09));
+      var y1 = y - Math.round(size * 0.46);
+      var y2 = y - Math.round(size * 0.24);
       ctx.fillStyle = "#8ba3b0";
-      ctx.save();
-      ctx.translate(x + gw * 1.5, y);
-      ctx.scale(3, 1);
-      ctx.fillText("=", -gw / 2, 0);
-      ctx.restore();
+      ctx.fillRect(x, y1 - th / 2, len, th);
+      ctx.fillRect(x, y2 - th / 2, len, th);
       return;
     }
     if (tk.segs) {
@@ -164,15 +164,24 @@
     probe.font = '400 10px "Microsoft YaHei",sans-serif';
     var noteW = probe.measureText(note).width;
     var condText = (opts.conditions || []).join(" · ");
-    var totalEq = measureTokenLines(probe, tokens, 99999, eqSize).width;
-    while (totalEq > 600 && eqSize > 15) {
-      eqSize -= 1;
+    var condW = 0;
+    if (condText) {
+      probe.font = '400 9px "Microsoft YaHei",sans-serif';
+      condW = probe.measureText(condText).width;
+    }
+    var totalEq = 0;
+    for (;;) {
+      probe.font = tokenFont("op", eqSize);
+      var eqGlyphW = probe.measureText("=").width;
+      activeEqLen = Math.max(eqGlyphW * 3, condW + 14);
       totalEq = measureTokenLines(probe, tokens, 99999, eqSize).width;
+      if (totalEq > 600 && eqSize > 15) { eqSize -= 1; continue; }
+      break;
     }
     var rightW = Math.max(250, Math.min(600, Math.ceil(Math.max(totalEq, mw, noteW))));
     var eqInfo = measureTokenLines(probe, tokens, rightW, eqSize);
     var lineH = Math.round(eqSize * 1.5);
-    var eqTop = condText ? 118 : 80;
+    var eqTop = condText ? 96 : 80;
     var eqBottom = eqTop + (eqInfo.lines - 1) * lineH;
     var mY = eqBottom + 20;
     var noteY = mY + 24 + 8;
@@ -254,7 +263,7 @@
       var eqY = eqDraw && eqDraw.eqY != null ? eqDraw.eqY : eqTop;
       ctx.textAlign = "center"; ctx.fillStyle = "#f0c977";
       ctx.font = '400 9px "Microsoft YaHei",sans-serif';
-      ctx.fillText("条件：" + condText, eqX, eqY - 26);
+      ctx.fillText(condText, eqX, eqY - 12);
     }
     drawMetricPills(ctx, metrics, rightCx, mY);
     ctx.textAlign = "center"; ctx.fillStyle = "#8ba3b0"; ctx.font = '400 9px "Microsoft YaHei",sans-serif';

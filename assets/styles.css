@@ -485,11 +485,17 @@ h1 { margin: 0 0 18px; font-size: clamp(34px, 5.6vw, 58px); line-height: 1.14; l
 .hero-sub::after { content: " ·"; color: var(--accent); }
 
 .eq-sign {
-  font-family: var(--font-eq); font-size: clamp(30px, 3.6vw, 40px);
-  color: var(--muted); line-height: 1; display: inline-block; font-weight: 700;
-  transform: scaleX(3); transform-origin: center;
-  text-shadow: 0 0 20px rgba(61, 227, 168, 0.28);
+  position: relative; display: block; width: 100%;
+  height: 1.05em; min-width: 1.8em;
 }
+.eq-sign::before, .eq-sign::after {
+  content: ""; position: absolute; left: 0; right: 0;
+  height: 0.1em; border-radius: 999px;
+  background: var(--muted);
+  box-shadow: 0 0 20px rgba(61, 227, 168, 0.28);
+}
+.eq-sign::before { top: 0.32em; }
+.eq-sign::after { top: 0.52em; }
 .equation.with-bp .rhs { flex-wrap: wrap; }
 .equation .bp-chip {
   font-size: clamp(16px, 2.2vw, 22px);
@@ -571,8 +577,14 @@ h1 { margin: 0 0 18px; font-size: clamp(34px, 5.6vw, 58px); line-height: 1.14; l
 .cond-add:hover { background: rgba(255, 196, 107, 0.24); }
 
 /* conditions above "=" */
-.eq-sign-wrap { display: flex; flex-direction: column; align-items: center; gap: 4px; }
-.eq-conditions { display: flex; flex-wrap: wrap; gap: 4px; justify-content: center; max-width: 180px; }
+.eq-sign-wrap {
+  position: relative; display: flex; flex-direction: column; align-items: center;
+  min-width: 1.8em; font-size: clamp(30px, 3.6vw, 40px);
+}
+.eq-conditions {
+  position: absolute; left: 50%; bottom: calc(100% - 0.30em); transform: translateX(-50%);
+  display: flex; gap: 4px; white-space: nowrap; justify-content: center;
+}
 .eq-cond {
   font-size: 10px; padding: 2px 7px; border-radius: 999px;
   color: #f0c977; border: 1px solid rgba(255, 196, 107, 0.35);
@@ -581,6 +593,10 @@ h1 { margin: 0 0 18px; font-size: clamp(34px, 5.6vw, 58px); line-height: 1.14; l
 
 /* product phase marks */
 .equation.has-phase { padding-bottom: 44px; }
+.equation.has-conditions { padding-top: 24px; }
+@media (max-width: 640px) {
+  .equation.has-conditions { padding-top: 40px; }
+}
 .pw { position: relative; }
 .phase-select {
   position: absolute; left: 0; bottom: -24px;
@@ -595,6 +611,12 @@ h1 { margin: 0 0 18px; font-size: clamp(34px, 5.6vw, 58px); line-height: 1.14; l
   color: var(--accent); text-shadow: 0 0 14px rgba(61, 227, 168, 0.5);
 }
 .phase-arrow.down { vertical-align: baseline; }
+@media (max-width: 640px) {
+  .eq-conditions { gap: 3px; }
+  .eq-cond { font-size: 9px; padding: 1px 5px; }
+  .equation.has-conditions { padding-top: 14px; }
+  .equation.has-conditions .rhs { margin-top: 26px; }
+}
 
 .feed-chip {
   display: inline-flex; align-items: baseline; gap: 2px;

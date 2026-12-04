@@ -256,6 +256,7 @@
     });
     parts.push(elementPanelHTML(used));
     els.result.innerHTML = parts.join("");
+    fitEqSigns();
     syncCopyBtn();
   }
 
@@ -269,6 +270,7 @@
     parts.push(state.mode === "chemical" ? chemPhraseCardHTML(phrase) : phraseCardHTML(phrase));
     parts.push(elementPanelHTML(used));
     els.result.innerHTML = parts.join("");
+    fitEqSigns();
     syncCopyBtn();
   }
 
@@ -420,11 +422,12 @@
       rhs += '<span class="op eq-op">+</span>' + byproductsHTML +
         '<span class="bp-hint">副产物</span>';
     }
-    return '<div class="equation has-phase' + (byproductsHTML ? " with-bp" : "") + '">' +
+    return '<div class="equation has-phase' + (byproductsHTML ? " with-bp" : "") +
+      (state.conditions.length ? " has-conditions" : "") + '">' +
       '<div class="reactants">' + reactantsHTML + "</div>" +
       '<div class="rhs">' +
       '<div class="eq-sign-wrap">' + conditionsHTML() +
-      '<div class="eq-sign" aria-hidden="true">=</div></div>' +
+      '<div class="eq-sign" aria-hidden="true"></div></div>' +
       rhs +
       "</div></div>";
   }
@@ -845,6 +848,16 @@
   }
   function phraseEquationText(phrase) {
     return state.mode === "chemical" ? phraseChemicalText(phrase) : phraseElementText(phrase);
+  }
+
+  function fitEqSigns() {
+    $$(".eq-sign-wrap").forEach(function (wrap) {
+      var conds = wrap.querySelector(".eq-conditions");
+      var fontSize = parseFloat(getComputedStyle(wrap).fontSize) || 32;
+      var minW = Math.round(fontSize * 1.8);
+      var condW = conds ? Math.ceil(conds.scrollWidth) : 0;
+      wrap.style.minWidth = Math.max(minW, condW + 14) + "px";
+    });
   }
 
   function syncCopyBtn() {
@@ -1469,6 +1482,8 @@
       var cell = ev.target.closest(".pcell[data-z]");
       if (cell) showElInfo(+cell.getAttribute("data-z"));
     });
+
+    window.addEventListener("resize", fitEqSigns);
 
     window.addEventListener("hashchange", function () {
       var raw = readHash();
