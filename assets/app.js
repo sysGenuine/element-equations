@@ -25,7 +25,7 @@
     { w: "hello world", zh: "你好世界" }
   ];
 
-  var state = { allowFictional: false, mode: "element", entries: [], lastInput: "", phraseChemAlt: 0, conditions: [], phases: {} };
+  var state = { allowFictional: false, mode: "element", entries: [], lastInput: "", phraseChemAlt: 0, conditions: [], phases: {}, bpPhases: {} };
 
   function $(sel, root) { return (root || document).querySelector(sel); }
   function $$(sel, root) { return Array.prototype.slice.call((root || document).querySelectorAll(sel)); }
@@ -369,6 +369,30 @@
       '<option value="gas"' + (p === "gas" ? " selected" : "") + '>气体 ↑</option>' +
       '<option value="solid"' + (p === "solid" ? " selected" : "") + '>沉淀 ↓</option></select>';
   }
+  function bpPhaseOf(i) { return state.bpPhases[i] || ""; }
+  function bpPhaseArrowText(i) {
+    var p = bpPhaseOf(i);
+    return p === "gas" ? "↑" : (p === "solid" ? "↓" : "");
+  }
+  function bpPhaseArrowHTML(i) {
+    var p = bpPhaseOf(i);
+    if (p === "gas") return '<span class="phase-arrow" title="气体">↑</span>';
+    if (p === "solid") return '<span class="phase-arrow down" title="沉淀">↓</span>';
+    return "";
+  }
+  function bpPhaseSelectHTML(i) {
+    var p = bpPhaseOf(i);
+    return '<select class="phase-select bp-phase-select" data-bp-phase="' + i + '" aria-label="副产物状态">' +
+      '<option value="">状态</option>' +
+      '<option value="gas"' + (p === "gas" ? " selected" : "") + '>气体 ↑</option>' +
+      '<option value="solid"' + (p === "solid" ? " selected" : "") + '>沉淀 ↓</option></select>';
+  }
+  function byproductHTML(m, i) {
+    return '<span class="bp-mol">' +
+      (m.count > 1 ? '<span class="coef">' + m.count + "</span>" : "") +
+      '<span class="bp-formula">' + formulaColoredHTML(m.formula) + "</span>" +
+      bpPhaseArrowHTML(i) + bpPhaseSelectHTML(i) + "</span>";
+  }
   function phaseWordHTML(lettersHTML, index, coefHTML) {
     return '<span class="pw">' + (coefHTML || "") + lettersHTML +
       phaseArrowHTML(index) + phaseSelectHTML(index) + "</span>";
@@ -417,11 +441,8 @@
 
   /* Left side = raw materials, right side = product word + byproducts. */
   function equationBuild(reactantsHTML, productHTML, byproductsHTML, label) {
-    var rhs = '<div class="product" aria-label="' + esc(label) + '">' + productHTML + "</div>";
-    if (byproductsHTML) {
-      rhs += '<span class="op eq-op">+</span>' + byproductsHTML +
-        '<span class="bp-hint">副产物</span>';
-    }
+    var rhs = '<div class="product" aria-label="' + esc(label) + '">' + productHTML +
+      (byproductsHTML ? '<span class="op eq-op">+</span>' + byproductsHTML : "") + "</div>";
     return '<div class="equation has-phase' + (byproductsHTML ? " with-bp" : "") +
       (state.conditions.length ? " has-conditions" : "") + '">' +
       '<div class="reactants">' + reactantsHTML + "</div>" +
@@ -627,10 +648,21 @@
       (r.count > 1 ? '<span class="coef">' + r.count + "</span>" : "") +
       '<span class="ff">' + formulaColoredHTML(r.feed.f) + "</span></span>";
   }
-  function byproductChip(m) {
-    return '<span class="bp-chip" title="副产物 · ' + esc(m.formula) + '">' +
-      (m.count > 1 ? '<span class="coef">' + m.count + "</span>" : "") +
-      '<span class="ff">' + formulaColoredHTML(m.formula) + "</span></span>";
+  var SUB_DIGITS = { "0": "₀", "1": "₁", "2": "₂", "3": "₃", "4": "₄", "5": "₅", "6": "₆", "7": "₇", "8": "₈", "9": "₉" };
+  function subscriptFormula(f) {
+    return String(f).replace(/[0-9]/g, function (d) { return SUB_DIGITS[d]; });
+  }
+  function byproductListHTML(plan) {
+    var mols = mergedByproducts(plan);
+    return mols.map(function (m, i) { return byproductHTML(m, i); })
+      .join('<span class="op eq-op">+</span>');
+  }
+  function byproductTextList(plan) {
+    var mols = mergedByproducts(plan);
+    if (!mols.length) return "无";
+    return mols.map(function (m, i) {
+      return (m.count > 1 ? m.count : "") + subscriptFormula(m.formula) + bpPhaseArrowText(i);
+    }).join(" + ");
   }
 
   function chemCardHTML(en, index) {
@@ -665,7 +697,7 @@
     html += equationHTML(
       plan.reactants.map(feedChip).join('<span class="op">+</span>'),
       sol,
-      mols.length ? mols.map(byproductChip).join('<span class="op eq-op">+</span>') : "",
+      mols.length ? byproductListHTML(plan) : "",
       plan.productCoefficient
     );
 
@@ -674,6 +706,7 @@
     items.push(metric("产物原子", String(plan.productAtoms)));
     items.push(metric("原料原子", String(plan.totalAtoms)));
     items.push(metric("原子利用率", utilPct.toFixed(1) + "%"));
+    items.push(metric("副产物", mols.length ? esc(byproductTextList(plan)) : "无"));
     items.push(metric("副产物原子", String(plan.byproductAtoms)));
     items.push('<div class="metric"><span class="m-key">配平</span><span class="m-val ok">✓ 已配平</span></div>');
     html += '<div class="metrics">' + items.join("") + "</div>";
@@ -683,6 +716,7 @@
       (plan.productCoefficient > 1
         ? " 为使副产物是完整分子（如 O₂），方程式已整体 ×" + plan.productCoefficient + "。"
         : "") +
+      (mols.length ? " 副产物：" + esc(byproductTextList(plan)) + "（可在每个副产物下方标记气体/沉淀）。" : " 该反应无副产物。") +
       " 数值用于演示，不代表真实工艺。</div>";
 
     html += '<div class="chem-element-line">元素读法：' + sol.groups.map(function (g) {
@@ -745,7 +779,7 @@
     html += equationBuild(
       plan.reactants.map(feedChip).join('<span class="op">+</span>'),
       phraseProductHTML(phrase, plan.productCoefficient),
-      mols.length ? mols.map(byproductChip).join('<span class="op eq-op">+</span>') : "",
+      mols.length ? byproductListHTML(plan) : "",
       phrase.words.join(" ")
     );
     var items = [];
@@ -753,12 +787,14 @@
     items.push(metric("产物原子", String(plan.productAtoms)));
     items.push(metric("原料原子", String(plan.totalAtoms)));
     items.push(metric("原子利用率", utilPct.toFixed(1) + "%"));
+    items.push(metric("副产物", mols.length ? esc(byproductTextList(plan)) : "无"));
     items.push(metric("副产物原子", String(plan.byproductAtoms)));
     items.push('<div class="metric"><span class="m-key">配平</span><span class="m-val ok">✓ 已配平</span></div>');
     html += '<div class="metrics">' + items.join("") + "</div>";
     html += '<div class="chem-note">🏭 化工模式：用常见工业原料供应这些词所需的元素，多余原子记为副产物；' +
       "原子利用率 = 产物原子 ÷ 投料原子。" +
       (plan.productCoefficient > 1 ? " 为使副产物是完整分子（如 O₂），方程式已整体 ×" + plan.productCoefficient + "。" : "") +
+      (mols.length ? " 副产物：" + esc(byproductTextList(plan)) + "（可在每个副产物下方标记气体/沉淀）。" : " 该反应无副产物。") +
       " 数值用于演示，不代表真实工艺。</div>";
     html += '<div class="chem-element-line">元素读法：' + phrase.sols.map(function (sol) {
       return sol.groups.map(function (g) { return speller.termText(g); }).join(" + ");
@@ -818,8 +854,8 @@
       return (r.count > 1 ? r.count : "") + r.feed.f;
     }).join(" + ");
     var rhs = (plan.productCoefficient > 1 ? plan.productCoefficient : "") + productParts(sol).text + phaseArrowText(0);
-    var bps = mergedByproducts(plan).map(function (m) {
-      return (m.count > 1 ? m.count : "") + m.formula;
+    var bps = mergedByproducts(plan).map(function (m, i) {
+      return (m.count > 1 ? m.count : "") + subscriptFormula(m.formula) + bpPhaseArrowText(i);
     }).join(" + ");
     return conditionPrefix() + lhs + " = " + rhs + (bps ? " + " + bps : "");
   }
@@ -841,8 +877,8 @@
     }).join(" + ");
     var pc = plan.productCoefficient > 1 ? String(plan.productCoefficient) : "";
     var rhs = phrase.sols.map(function (sol, i) { return pc + productParts(sol).text + phaseArrowText(i); }).join(" + ");
-    var bps = mergedByproducts(plan).map(function (m) {
-      return (m.count > 1 ? m.count : "") + m.formula;
+    var bps = mergedByproducts(plan).map(function (m, i) {
+      return (m.count > 1 ? m.count : "") + subscriptFormula(m.formula) + bpPhaseArrowText(i);
     }).join(" + ");
     return conditionPrefix() + lhs + " = " + rhs + (bps ? " + " + bps : "");
   }
@@ -881,7 +917,7 @@
     state.lastInput = trimmed;
     els.clear.hidden = trimmed.length === 0;
     state.phraseChemAlt = 0;
-    if (!opts.keepPhases) state.phases = {};
+    if (!opts.keepPhases) { state.phases = {}; state.bpPhases = {}; }
     if (!trimmed) {
       state.entries = [];
       renderIdle();
@@ -1175,10 +1211,11 @@
       if (plan && plan.productCoefficient > 1) tokens.push({ t: String(plan.productCoefficient), color: "#eaf5f8" });
       tokens.push({ segs: productLetters(sol).map(function (l) { return { t: l.ch, color: l.color }; }) });
       if (phaseArrowText(0)) tokens.push({ t: phaseArrowText(0), color: "#3de3a8" });
-      if (plan) mergedByproducts(plan).forEach(function (m) {
+      if (plan) mergedByproducts(plan).forEach(function (m, i) {
         tokens.push({ t: "+", kind: "op" });
         if (m.count > 1) tokens.push({ t: String(m.count), color: "#8ba3b0" });
         tokens.push({ segs: canvasFormulaSegs(m.formula) });
+        if (bpPhaseArrowText(i)) tokens.push({ t: bpPhaseArrowText(i), color: "#3de3a8" });
       });
     } else {
       sol.groups.forEach(function (g, i) {
@@ -1199,10 +1236,13 @@
       var res = plansFor(en, sol);
       if (!res || !res.ok) return [];
       var plan = res.plans[en.chemAlt % res.plans.length];
+      var bps = mergedByproducts(plan).map(function (m, i) {
+        return (m.count > 1 ? m.count : "") + subscriptFormula(m.formula) + bpPhaseArrowText(i);
+      }).join(" + ");
       return [
         "原料 " + plan.reactants.length + " 种",
         "原子利用率 " + (plan.utilization * 100).toFixed(1) + "%",
-        "副产物原子 " + plan.byproductAtoms
+        bps ? "副产物 " + bps : "副产物 无"
       ];
     }
     return ["分子式 " + speller.formula(sol), "原子利用率 100.0%", "副产物 无"];
@@ -1260,10 +1300,11 @@
         tokens.push({ segs: productLetters(sol).map(function (l) { return { t: l.ch, color: l.color }; }) });
         if (phaseArrowText(i)) tokens.push({ t: phaseArrowText(i), color: "#3de3a8" });
       });
-      if (plan) mergedByproducts(plan).forEach(function (m) {
+      if (plan) mergedByproducts(plan).forEach(function (m, i) {
         tokens.push({ t: "+", kind: "op" });
         if (m.count > 1) tokens.push({ t: String(m.count), color: "#8ba3b0" });
         tokens.push({ segs: canvasFormulaSegs(m.formula) });
+        if (bpPhaseArrowText(i)) tokens.push({ t: bpPhaseArrowText(i), color: "#3de3a8" });
       });
     } else {
       phrase.groups.forEach(function (g, i) {
@@ -1288,10 +1329,13 @@
       var res = phrasePlans(phrase);
       if (!res || !res.ok) return [];
       var plan = res.plans[state.phraseChemAlt % res.plans.length];
+      var bps = mergedByproducts(plan).map(function (m, i) {
+        return (m.count > 1 ? m.count : "") + subscriptFormula(m.formula) + bpPhaseArrowText(i);
+      }).join(" + ");
       return [
         "原料 " + plan.reactants.length + " 种",
         "原子利用率 " + (plan.utilization * 100).toFixed(1) + "%",
-        "副产物原子 " + plan.byproductAtoms
+        bps ? "副产物 " + bps : "副产物 无"
       ];
     }
     return ["词组 " + phrase.sols.length + " 个词", "原子利用率 100.0%", "副产物 无"];
@@ -1463,6 +1507,15 @@
     });
 
     els.result.addEventListener("change", function (ev) {
+      var bsel = ev.target.closest(".bp-phase-select");
+      if (bsel) {
+        var bidx = +bsel.getAttribute("data-bp-phase");
+        var bval = bsel.value;
+        if (bval) state.bpPhases[bidx] = bval;
+        else delete state.bpPhases[bidx];
+        render();
+        return;
+      }
       var sel = ev.target.closest(".phase-select");
       if (!sel) return;
       var idx = +sel.getAttribute("data-phase");
@@ -1512,13 +1565,21 @@
         if (v === "gas" || v === "solid") initialPhases[i] = v;
       });
     }
+    var initialBpPhases = {};
+    if (params.bphase) {
+      String(params.bphase).split(",").forEach(function (v, i) {
+        if (v === "gas" || v === "solid") initialBpPhases[i] = v;
+      });
+    }
     syncModeButtons();
     renderConditionRow();
 
     var initial = readHash() || "coffee";
     els.input.value = initial;
     convert(initial, { keepHash: true, keepPhases: true });
-    if (Object.keys(initialPhases).length) { state.phases = initialPhases; render(); }
+    if (Object.keys(initialPhases).length) state.phases = initialPhases;
+    if (Object.keys(initialBpPhases).length) state.bpPhases = initialBpPhases;
+    if (Object.keys(initialPhases).length || Object.keys(initialBpPhases).length) render();
     if (params.table) {
       setTimeout(function () { openTable(); }, 60);
     }
