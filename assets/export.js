@@ -144,6 +144,7 @@
     for (var m = 0; m < metrics.length; m++) mw += probe.measureText(metrics[m]).width + 18 + (m ? 6 : 0);
     probe.font = '400 10px "Microsoft YaHei",sans-serif';
     var noteW = probe.measureText(note).width;
+    var condText = (opts.conditions || []).join(" · ");
     var totalEq = measureTokenLines(probe, tokens, 99999, eqSize).width;
     while (totalEq > 600 && eqSize > 15) {
       eqSize -= 1;
@@ -152,7 +153,7 @@
     var rightW = Math.max(250, Math.min(600, Math.ceil(Math.max(totalEq, mw, noteW))));
     var eqInfo = measureTokenLines(probe, tokens, rightW, eqSize);
     var lineH = Math.round(eqSize * 1.5);
-    var eqTop = 80;
+    var eqTop = condText ? 112 : 80;
     var eqBottom = eqTop + (eqInfo.lines - 1) * lineH;
     var mY = eqBottom + 20;
     var noteY = mY + 24 + 8;
@@ -228,6 +229,11 @@
     var rx = divX + 8;
     var rightCx = (rx + W - 16) / 2;
     var rightW2 = W - 16 - rx;
+    if (condText) {
+      ctx.textAlign = "center"; ctx.fillStyle = "#f0c977";
+      ctx.font = '400 9px "Microsoft YaHei",sans-serif';
+      ctx.fillText("条件：" + condText, rightCx, eqTop - 34);
+    }
     drawTokens(ctx, tokens, rightCx, eqTop, rightW2, eqSize);
     drawMetricPills(ctx, metrics, rightCx, mY);
     ctx.textAlign = "center"; ctx.fillStyle = "#8ba3b0"; ctx.font = '400 9px "Microsoft YaHei",sans-serif';

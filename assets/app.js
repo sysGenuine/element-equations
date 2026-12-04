@@ -25,7 +25,7 @@
     { w: "hello world", zh: "你好世界" }
   ];
 
-  var state = { allowFictional: false, mode: "element", entries: [], lastInput: "", phraseChemAlt: 0 };
+  var state = { allowFictional: false, mode: "element", entries: [], lastInput: "", phraseChemAlt: 0, conditions: [], phases: {} };
 
   function $(sel, root) { return (root || document).querySelector(sel); }
   function $$(sel, root) { return Array.prototype.slice.call((root || document).querySelectorAll(sel)); }
@@ -45,6 +45,8 @@
     modeChemical: $("#modeChemical"),
     random: $("#randomBtn"),
     copyAll: $("#copyAllBtn"),
+    conditionPresets: $("#conditionPresets"),
+    conditionInput: $("#conditionInput"),
     result: $("#result"),
     tableModal: $("#tableModal"),
     tableGrid: $("#tableGrid"),
@@ -344,6 +346,62 @@
     return sol.groups.map(groupChip).join('<span class="op">+</span>');
   }
 
+  /* reaction conditions + product phase marks */
+  var CONDITION_PRESETS = ["加热", "高温", "催化剂", "通电", "点燃", "加压", "光照"];
+  function phaseOf(i) { return state.phases[i] || ""; }
+  function phaseArrowText(i) {
+    var p = phaseOf(i);
+    return p === "gas" ? "↑" : (p === "solid" ? "↓" : "");
+  }
+  function phaseArrowHTML(i) {
+    var p = phaseOf(i);
+    if (p === "gas") return '<span class="phase-arrow" title="气体">↑</span>';
+    if (p === "solid") return '<span class="phase-arrow down" title="沉淀">↓</span>';
+    return "";
+  }
+  function phaseSelectHTML(i) {
+    var p = phaseOf(i);
+    return '<select class="phase-select" data-phase="' + i + '" aria-label="产物状态">' +
+      '<option value="">状态</option>' +
+      '<option value="gas"' + (p === "gas" ? " selected" : "") + '>气体 ↑</option>' +
+      '<option value="solid"' + (p === "solid" ? " selected" : "") + '>沉淀 ↓</option></select>';
+  }
+  function phaseWordHTML(lettersHTML, index, coefHTML) {
+    return '<span class="pw">' + (coefHTML || "") + lettersHTML +
+      phaseArrowHTML(index) + phaseSelectHTML(index) + "</span>";
+  }
+  function conditionsHTML() {
+    if (!state.conditions.length) return "";
+    return '<div class="eq-conditions">' + state.conditions.map(function (c) {
+      return '<span class="eq-cond">' + esc(c) + "</span>";
+    }).join("") + "</div>";
+  }
+  function conditionPrefix() {
+    return state.conditions.length ? "[" + state.conditions.join(" + ") + "] " : "";
+  }
+  function renderConditionRow() {
+    if (!els.conditionPresets) return;
+    var html = CONDITION_PRESETS.map(function (c) {
+      return '<button type="button" class="cond-btn' + (state.conditions.indexOf(c) >= 0 ? " active" : "") +
+        '" data-cond="' + esc(c) + '">' + esc(c) + "</button>";
+    }).join("");
+    state.conditions.forEach(function (c) {
+      if (CONDITION_PRESETS.indexOf(c) < 0) {
+        html += '<button type="button" class="cond-btn active" data-cond="' + esc(c) +
+          '" title="点击移除">' + esc(c) + " ×</button>";
+      }
+    });
+    els.conditionPresets.innerHTML = html;
+  }
+  function toggleCondition(c) {
+    var i = state.conditions.indexOf(c);
+    if (i >= 0) state.conditions.splice(i, 1);
+    else state.conditions.push(c);
+    renderConditionRow();
+    if (state.entries.length) render();
+    else renderIdle();
+  }
+
   /* Left side = raw materials, right side = product word + byproducts. */
   function equationBuild(reactantsHTML, productHTML, byproductsHTML, label) {
     var rhs = '<div class="product" aria-label="' + esc(label) + '">' + productHTML + "</div>";
@@ -351,10 +409,11 @@
       rhs += '<span class="op eq-op">+</span>' + byproductsHTML +
         '<span class="bp-hint">副产物</span>';
     }
-    return '<div class="equation' + (byproductsHTML ? " with-bp" : "") + '">' +
+    return '<div class="equation has-phase' + (byproductsHTML ? " with-bp" : "") + '">' +
       '<div class="reactants">' + reactantsHTML + "</div>" +
       '<div class="rhs">' +
-      '<div class="eq-sign" aria-hidden="true">=</div>' +
+      '<div class="eq-sign-wrap">' + conditionsHTML() +
+      '<div class="eq-sign" aria-hidden="true">=</div></div>' +
       rhs +
       "</div></div>";
   }
@@ -363,7 +422,7 @@
     var product = productParts(sol);
     var coef = productCoef && productCoef > 1
       ? '<span class="coef">' + productCoef + "</span>" : "";
-    return equationBuild(reactantsHTML, coef + product.html, byproductsHTML, sol.word);
+    return equationBuild(reactantsHTML, phaseWordHTML(product.html, 0, coef), byproductsHTML, sol.word);
   }
 
   function metric(key, val) {
@@ -461,10 +520,9 @@
 
   function phraseProductHTML(phrase, coef) {
     var head = coef && coef > 1 ? '<span class="coef">' + coef + "</span>" : "";
-    var words = phrase.sols.map(function (sol) {
-      return '<span class="pw" title="' + esc(sol.word) + '">' + head + productParts(sol).html + "</span>";
+    return phrase.sols.map(function (sol, i) {
+      return phaseWordHTML(productParts(sol).html, i, head);
     }).join('<span class="op eq-op">+</span>');
-    return words;
   }
 
   function phraseSummaryHTML(phrase) {
@@ -733,8 +791,8 @@
   function elementText(en) {
     var sol = solutionFor(en);
     if (!sol) return en.word + " → （无法拼写）";
-    return sol.groups.map(function (g) { return speller.termText(g); }).join(" + ") +
-      " → " + productParts(sol).text;
+    return conditionPrefix() + sol.groups.map(function (g) { return speller.termText(g); }).join(" + ") +
+      " = " + productParts(sol).text + phaseArrowText(0);
   }
   function chemicalText(en) {
     var sol = solutionFor(en);
@@ -745,11 +803,11 @@
     var lhs = plan.reactants.map(function (r) {
       return (r.count > 1 ? r.count : "") + r.feed.f;
     }).join(" + ");
-    var rhs = (plan.productCoefficient > 1 ? plan.productCoefficient : "") + productParts(sol).text;
+    var rhs = (plan.productCoefficient > 1 ? plan.productCoefficient : "") + productParts(sol).text + phaseArrowText(0);
     var bps = mergedByproducts(plan).map(function (m) {
       return (m.count > 1 ? m.count : "") + m.formula;
     }).join(" + ");
-    return lhs + " = " + rhs + (bps ? " + " + bps : "");
+    return conditionPrefix() + lhs + " = " + rhs + (bps ? " + " + bps : "");
   }
   function equationText(en) {
     return state.mode === "chemical" ? chemicalText(en) : elementText(en);
@@ -757,8 +815,8 @@
 
   function phraseElementText(phrase) {
     var lhs = phrase.groups.map(function (g) { return speller.termText(g); }).join(" + ");
-    var rhs = phrase.sols.map(function (sol) { return productParts(sol).text; }).join(" + ");
-    return lhs + " = " + rhs;
+    var rhs = phrase.sols.map(function (sol, i) { return productParts(sol).text + phaseArrowText(i); }).join(" + ");
+    return conditionPrefix() + lhs + " = " + rhs;
   }
   function phraseChemicalText(phrase) {
     var res = phrasePlans(phrase);
@@ -768,11 +826,11 @@
       return (r.count > 1 ? r.count : "") + r.feed.f;
     }).join(" + ");
     var pc = plan.productCoefficient > 1 ? String(plan.productCoefficient) : "";
-    var rhs = phrase.sols.map(function (sol) { return pc + productParts(sol).text; }).join(" + ");
+    var rhs = phrase.sols.map(function (sol, i) { return pc + productParts(sol).text + phaseArrowText(i); }).join(" + ");
     var bps = mergedByproducts(plan).map(function (m) {
       return (m.count > 1 ? m.count : "") + m.formula;
     }).join(" + ");
-    return lhs + " = " + rhs + (bps ? " + " + bps : "");
+    return conditionPrefix() + lhs + " = " + rhs + (bps ? " + " + bps : "");
   }
   function phraseEquationText(phrase) {
     return state.mode === "chemical" ? phraseChemicalText(phrase) : phraseElementText(phrase);
@@ -799,6 +857,7 @@
     state.lastInput = trimmed;
     els.clear.hidden = trimmed.length === 0;
     state.phraseChemAlt = 0;
+    if (!opts.keepPhases) state.phases = {};
     if (!trimmed) {
       state.entries = [];
       renderIdle();
@@ -1091,6 +1150,7 @@
       tokens.push({ t: "=", kind: "op" });
       if (plan && plan.productCoefficient > 1) tokens.push({ t: String(plan.productCoefficient), color: "#eaf5f8" });
       tokens.push({ segs: productLetters(sol).map(function (l) { return { t: l.ch, color: l.color }; }) });
+      if (phaseArrowText(0)) tokens.push({ t: phaseArrowText(0), color: "#3de3a8" });
       if (plan) mergedByproducts(plan).forEach(function (m) {
         tokens.push({ t: "+", kind: "op" });
         if (m.count > 1) tokens.push({ t: String(m.count), color: "#8ba3b0" });
@@ -1106,6 +1166,7 @@
       });
       tokens.push({ t: "=", kind: "op" });
       tokens.push({ segs: productLetters(sol).map(function (l) { return { t: l.ch, color: l.color }; }) });
+      if (phaseArrowText(0)) tokens.push({ t: phaseArrowText(0), color: "#3de3a8" });
     }
     return tokens;
   }
@@ -1135,7 +1196,8 @@
       tokens: equationTokens(en, sol),
       metrics: exportMetrics(en, sol),
       isChem: isChem,
-      note: note
+      note: note,
+      conditions: state.conditions.slice()
     });
   }
   function exportCard(en) {
@@ -1172,6 +1234,7 @@
         if (i) tokens.push({ t: "+", kind: "op" });
         if (plan && plan.productCoefficient > 1) tokens.push({ t: String(plan.productCoefficient), color: "#eaf5f8" });
         tokens.push({ segs: productLetters(sol).map(function (l) { return { t: l.ch, color: l.color }; }) });
+        if (phaseArrowText(i)) tokens.push({ t: phaseArrowText(i), color: "#3de3a8" });
       });
       if (plan) mergedByproducts(plan).forEach(function (m) {
         tokens.push({ t: "+", kind: "op" });
@@ -1190,6 +1253,7 @@
       phrase.sols.forEach(function (sol, i) {
         if (i) tokens.push({ t: "+", kind: "op" });
         tokens.push({ segs: productLetters(sol).map(function (l) { return { t: l.ch, color: l.color }; }) });
+        if (phaseArrowText(i)) tokens.push({ t: phaseArrowText(i), color: "#3de3a8" });
       });
     }
     return tokens;
@@ -1219,6 +1283,7 @@
       tokens: phraseEquationTokens(phrase),
       metrics: metrics,
       isChem: isChem,
+      conditions: state.conditions.slice(),
       note: isChem
         ? "词组模式：产物用 + 连接 · 原子利用率 = 产物原子 ÷ 投料原子"
         : "词组模式：多个词共用一条方程式 · 原子利用率 100%"
@@ -1307,6 +1372,26 @@
     });
     els.copyAll.addEventListener("click", copyAll);
 
+    if (els.conditionPresets) {
+      els.conditionPresets.addEventListener("click", function (ev) {
+        var b = ev.target.closest("[data-cond]");
+        if (b) toggleCondition(b.getAttribute("data-cond"));
+      });
+    }
+    if (els.conditionInput) {
+      els.conditionInput.addEventListener("keydown", function (ev) {
+        if (ev.key !== "Enter") return;
+        ev.preventDefault();
+        var v = els.conditionInput.value.trim();
+        if (!v) return;
+        if (state.conditions.indexOf(v) < 0) state.conditions.push(v);
+        els.conditionInput.value = "";
+        renderConditionRow();
+        if (state.entries.length) render();
+        else renderIdle();
+      });
+    }
+
     els.result.addEventListener("click", function (ev) {
       var btn = ev.target.closest("[data-act]");
       if (btn) {
@@ -1356,6 +1441,16 @@
       if (elBtn) openTable(elBtn.getAttribute("data-el"));
     });
 
+    els.result.addEventListener("change", function (ev) {
+      var sel = ev.target.closest(".phase-select");
+      if (!sel) return;
+      var idx = +sel.getAttribute("data-phase");
+      var val = sel.value;
+      if (val) state.phases[idx] = val;
+      else delete state.phases[idx];
+      render();
+    });
+
     els.openTable.addEventListener("click", function () { openTable(); });
     els.footerTable.addEventListener("click", function () { openTable(); });
     els.closeTable.addEventListener("click", function () { els.tableModal.close(); });
@@ -1377,16 +1472,30 @@
 
     var params = Object.create(null);
     location.search.replace(/^\?/, "").split("&").forEach(function (p) {
-      if (p) params[p.split("=")[0]] = true;
+      if (!p) return;
+      var kv = p.split("=");
+      params[kv[0]] = kv.length > 1 ? decodeURIComponent(kv[1].replace(/\+/g, " ")) : true;
     });
     state.allowFictional = params.fictional === true;
     els.toggle.checked = state.allowFictional;
     state.mode = params.chem ? "chemical" : "element";
+    if (params.cond) {
+      state.conditions = String(params.cond).split(/[,，+]/).map(function (s) { return s.trim(); })
+        .filter(Boolean).slice(0, 8);
+    }
+    var initialPhases = {};
+    if (params.phase) {
+      String(params.phase).split(",").forEach(function (v, i) {
+        if (v === "gas" || v === "solid") initialPhases[i] = v;
+      });
+    }
     syncModeButtons();
+    renderConditionRow();
 
     var initial = readHash() || "coffee";
     els.input.value = initial;
-    convert(initial, { keepHash: true });
+    convert(initial, { keepHash: true, keepPhases: true });
+    if (Object.keys(initialPhases).length) { state.phases = initialPhases; render(); }
     if (params.table) {
       setTimeout(function () { openTable(); }, 60);
     }

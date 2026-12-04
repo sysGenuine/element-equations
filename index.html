@@ -8,7 +8,7 @@
 <meta name="theme-color" content="#05070d" />
 <link rel="icon" type="image/png" sizes="64x64" href="assets/favicon.png?v=2" />
 <link rel="apple-touch-icon" href="assets/brand-icon.png?v=2" />
-<link rel="stylesheet" href="assets/styles.css?v=20261203" />
+<link rel="stylesheet" href="assets/styles.css?v=20261204" />
 </head>
 <body>
 <div class="bg" aria-hidden="true">
@@ -69,6 +69,13 @@
       <span class="toolrow-sep" aria-hidden="true"></span>
       <button id="randomBtn" class="link-btn" type="button">🎲 随机一个词</button>
       <button id="copyAllBtn" class="link-btn" type="button" hidden>⧉ 复制全部</button>
+    </div>
+
+    <div class="condition-row" id="conditionRow" aria-label="反应条件">
+      <span class="condition-label">反应条件</span>
+      <div class="condition-presets" id="conditionPresets"></div>
+      <input id="conditionInput" class="condition-input" type="text" maxlength="16"
+             placeholder="自定义条件，回车添加" aria-label="自定义反应条件" />
     </div>
   </section>
 
@@ -133,12 +140,12 @@
 <div id="toast" class="toast" role="status" hidden></div>
 <noscript><p class="noscript">需要开启 JavaScript 才能看到反应效果。</p></noscript>
 
-<script src="assets/elements.js?v=20261203"></script>
-<script src="assets/feedstocks.js?v=20261203"></script>
-<script src="assets/speller.js?v=20261203"></script>
-<script src="assets/chem.js?v=20261203"></script>
-<script src="assets/brand-icon-data.js?v=20261203"></script>
-<script src="assets/export.js?v=20261203"></script>
-<script src="assets/app.js?v=20261203"></script>
+<script src="assets/elements.js?v=20261204"></script>
+<script src="assets/feedstocks.js?v=20261204"></script>
+<script src="assets/speller.js?v=20261204"></script>
+<script src="assets/chem.js?v=20261204"></script>
+<script src="assets/brand-icon-data.js?v=20261204"></script>
+<script src="assets/export.js?v=20261204"></script>
+<script src="assets/app.js?v=20261204"></script>
 </body>
 </html>

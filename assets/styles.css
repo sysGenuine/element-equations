@@ -528,6 +528,55 @@ h1 { margin: 0 0 18px; font-size: clamp(34px, 5.6vw, 58px); line-height: 1.14; l
   margin-right: 8px; align-self: center; letter-spacing: 0;
 }
 
+/* reaction conditions */
+.condition-row {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: center;
+  gap: 8px; margin: 16px auto 0; max-width: 900px;
+}
+.condition-label { font-size: 12px; color: var(--faint); letter-spacing: 0.08em; }
+.condition-presets { display: flex; flex-wrap: wrap; gap: 6px; }
+.cond-btn {
+  padding: 4px 10px; border-radius: 999px; font-size: 12px; color: var(--muted);
+  background: transparent; border: 1px solid var(--line); cursor: pointer;
+  font-family: inherit; transition: all 0.15s ease;
+}
+.cond-btn:hover { color: var(--ink); border-color: var(--line-strong); }
+.cond-btn.active {
+  color: #f0c977; border-color: rgba(255, 196, 107, 0.5);
+  background: rgba(255, 196, 107, 0.09);
+}
+.condition-input {
+  width: 170px; padding: 5px 11px; border-radius: 999px;
+  border: 1px solid var(--line); background: rgba(255, 255, 255, 0.03);
+  color: var(--ink); font-size: 12px; outline: none; font-family: inherit;
+}
+.condition-input:focus { border-color: rgba(61, 227, 168, 0.5); }
+
+/* conditions above "=" */
+.eq-sign-wrap { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.eq-conditions { display: flex; flex-wrap: wrap; gap: 4px; justify-content: center; max-width: 180px; }
+.eq-cond {
+  font-size: 10px; padding: 2px 7px; border-radius: 999px;
+  color: #f0c977; border: 1px solid rgba(255, 196, 107, 0.35);
+  background: rgba(255, 196, 107, 0.08); white-space: nowrap;
+}
+
+/* product phase marks */
+.equation.has-phase { padding-bottom: 44px; }
+.pw { position: relative; }
+.phase-select {
+  position: absolute; left: 0; bottom: -24px;
+  font-size: 10px; padding: 2px 2px; border-radius: 6px;
+  border: 1px solid var(--line); background: #0b141b; color: var(--muted);
+  max-width: 80px; font-family: var(--font-ui); outline: none; cursor: pointer;
+}
+.phase-select:hover, .phase-select:focus { border-color: var(--line-strong); color: var(--ink); }
+.phase-arrow {
+  font-size: 0.5em; font-weight: 700; margin-left: 2px; vertical-align: 0.45em;
+  color: var(--accent); text-shadow: 0 0 14px rgba(61, 227, 168, 0.5);
+}
+.phase-arrow.down { vertical-align: -0.18em; }
+
 .feed-chip {
   display: inline-flex; align-items: baseline; gap: 2px;
   padding: 5px 14px 7px; border-radius: 12px; cursor: default;
