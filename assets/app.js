@@ -1293,7 +1293,6 @@
         tokens.push({ segs: canvasFormulaSegs(r.feed.f) });
       });
       tokens.push({ t: "=", kind: "op" });
-      if (plan && plan.productCoefficient > 1) tokens.push({ t: String(plan.productCoefficient), color: "#eaf5f8" });
       phrase.sols.forEach(function (sol, i) {
         if (i) tokens.push({ t: "+", kind: "op" });
         if (plan && plan.productCoefficient > 1) tokens.push({ t: String(plan.productCoefficient), color: "#eaf5f8" });

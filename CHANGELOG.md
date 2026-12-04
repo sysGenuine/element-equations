@@ -2,6 +2,15 @@
 
 本项目遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/) 风格，版本号遵循语义化版本。
 
+## [1.6.4] - 2026-12-05
+
+### Fixed
+- 修复词组 + 化工模式导出图片中产物系数重复的问题：
+  例如 kobe helicopter 之前会显示成「= 2 2 KOBe + ...」，现在每个产物单词前只保留一次系数。
+
+### Tests
+- tests/speller.test.js 53 项、tests/chem.test.js 15 项全部通过。
+
 ## [1.6.3] - 2026-12-05
 
 ### Changed
