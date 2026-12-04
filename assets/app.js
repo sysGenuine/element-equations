@@ -47,6 +47,7 @@
     copyAll: $("#copyAllBtn"),
     conditionPresets: $("#conditionPresets"),
     conditionInput: $("#conditionInput"),
+    conditionAdd: $("#conditionAdd"),
     result: $("#result"),
     tableModal: $("#tableModal"),
     tableGrid: $("#tableGrid"),
@@ -397,6 +398,16 @@
     var i = state.conditions.indexOf(c);
     if (i >= 0) state.conditions.splice(i, 1);
     else state.conditions.push(c);
+    renderConditionRow();
+    if (state.entries.length) render();
+    else renderIdle();
+  }
+  function addCustomCondition() {
+    if (!els.conditionInput) return;
+    var v = els.conditionInput.value.trim();
+    if (!v) return;
+    if (state.conditions.indexOf(v) < 0) state.conditions.push(v);
+    els.conditionInput.value = "";
     renderConditionRow();
     if (state.entries.length) render();
     else renderIdle();
@@ -1382,14 +1393,11 @@
       els.conditionInput.addEventListener("keydown", function (ev) {
         if (ev.key !== "Enter") return;
         ev.preventDefault();
-        var v = els.conditionInput.value.trim();
-        if (!v) return;
-        if (state.conditions.indexOf(v) < 0) state.conditions.push(v);
-        els.conditionInput.value = "";
-        renderConditionRow();
-        if (state.entries.length) render();
-        else renderIdle();
+        addCustomCondition();
       });
+    }
+    if (els.conditionAdd) {
+      els.conditionAdd.addEventListener("click", addCustomCondition);
     }
 
     els.result.addEventListener("click", function (ev) {

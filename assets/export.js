@@ -34,6 +34,10 @@
       : cvFont(size);
   }
   function tokenWidth(ctx, tk, size) {
+    if (!tk.segs && tk.t === "=") {
+      ctx.font = tokenFont("op", size);
+      return ctx.measureText("=").width * 3;
+    }
     if (tk.segs) {
       var w = 0;
       for (var i = 0; i < tk.segs.length; i++) {
@@ -47,6 +51,17 @@
     return ctx.measureText(tk.t).width;
   }
   function drawToken(ctx, tk, x, y, size) {
+    if (!tk.segs && tk.t === "=") {
+      ctx.font = tokenFont("op", size);
+      var gw = ctx.measureText("=").width;
+      ctx.fillStyle = "#8ba3b0";
+      ctx.save();
+      ctx.translate(x + gw * 1.5, y);
+      ctx.scale(3, 1);
+      ctx.fillText("=", -gw / 2, 0);
+      ctx.restore();
+      return;
+    }
     if (tk.segs) {
       for (var i = 0; i < tk.segs.length; i++) {
         var s = tk.segs[i];
@@ -94,18 +109,22 @@
     if (line.length) lines.push({ items: line, w: lineW - gap });
     var lh = size * 1.5;
     var y = yTop;
+    var eqPos = null;
     for (var li = 0; li < lines.length; li++) {
       var ln = lines[li];
       var x = cx - ln.w / 2;
       for (var ii = 0; ii < ln.items.length; ii++) {
         ctx.textAlign = "left";
         ctx.textBaseline = "alphabetic";
+        if (!eqPos && ln.items[ii].tk.t === "=") {
+          eqPos = { x: x + tokenWidth(ctx, ln.items[ii].tk, size) / 2, y: y };
+        }
         drawToken(ctx, ln.items[ii].tk, x, y, size);
         x += ln.items[ii].w;
       }
       y += lh;
     }
-    return y;
+    return { bottom: y, eqX: eqPos ? eqPos.x : null, eqY: eqPos ? eqPos.y : null };
   }
   function drawMetricPills(ctx, items, cx, y) {
     ctx.font = '400 11px "Microsoft YaHei","PingFang SC",sans-serif';
@@ -153,7 +172,7 @@
     var rightW = Math.max(250, Math.min(600, Math.ceil(Math.max(totalEq, mw, noteW))));
     var eqInfo = measureTokenLines(probe, tokens, rightW, eqSize);
     var lineH = Math.round(eqSize * 1.5);
-    var eqTop = condText ? 112 : 80;
+    var eqTop = condText ? 118 : 80;
     var eqBottom = eqTop + (eqInfo.lines - 1) * lineH;
     var mY = eqBottom + 20;
     var noteY = mY + 24 + 8;
@@ -229,12 +248,14 @@
     var rx = divX + 8;
     var rightCx = (rx + W - 16) / 2;
     var rightW2 = W - 16 - rx;
+    var eqDraw = drawTokens(ctx, tokens, rightCx, eqTop, rightW2, eqSize);
     if (condText) {
+      var eqX = eqDraw && eqDraw.eqX != null ? eqDraw.eqX : rightCx;
+      var eqY = eqDraw && eqDraw.eqY != null ? eqDraw.eqY : eqTop;
       ctx.textAlign = "center"; ctx.fillStyle = "#f0c977";
       ctx.font = '400 9px "Microsoft YaHei",sans-serif';
-      ctx.fillText("条件：" + condText, rightCx, eqTop - 34);
+      ctx.fillText("条件：" + condText, eqX, eqY - 26);
     }
-    drawTokens(ctx, tokens, rightCx, eqTop, rightW2, eqSize);
     drawMetricPills(ctx, metrics, rightCx, mY);
     ctx.textAlign = "center"; ctx.fillStyle = "#8ba3b0"; ctx.font = '400 9px "Microsoft YaHei",sans-serif';
     ctx.fillText(note, rightCx, noteY);

@@ -8,7 +8,7 @@
 <meta name="theme-color" content="#05070d" />
 <link rel="icon" type="image/png" sizes="64x64" href="assets/favicon.png?v=2" />
 <link rel="apple-touch-icon" href="assets/brand-icon.png?v=2" />
-<link rel="stylesheet" href="assets/styles.css?v=20261204" />
+<link rel="stylesheet" href="assets/styles.css?v=20261205" />
 </head>
 <body>
 <div class="bg" aria-hidden="true">
@@ -71,11 +71,17 @@
       <button id="copyAllBtn" class="link-btn" type="button" hidden>⧉ 复制全部</button>
     </div>
 
-    <div class="condition-row" id="conditionRow" aria-label="反应条件">
-      <span class="condition-label">反应条件</span>
+    <div class="condition-panel" id="conditionRow" aria-label="反应条件">
+      <div class="condition-head">
+        <span class="condition-title">反应条件</span>
+        <span class="condition-hint">可多选 · 条件会写在等号上方</span>
+      </div>
       <div class="condition-presets" id="conditionPresets"></div>
-      <input id="conditionInput" class="condition-input" type="text" maxlength="16"
-             placeholder="自定义条件，回车添加" aria-label="自定义反应条件" />
+      <div class="condition-custom">
+        <input id="conditionInput" class="condition-input" type="text" maxlength="16"
+               placeholder="自定义条件，例如：浓硫酸、光照（回车添加）" aria-label="自定义反应条件" />
+        <button id="conditionAdd" class="cond-add" type="button">添加</button>
+      </div>
     </div>
   </section>
 
@@ -140,12 +146,12 @@
 <div id="toast" class="toast" role="status" hidden></div>
 <noscript><p class="noscript">需要开启 JavaScript 才能看到反应效果。</p></noscript>
 
-<script src="assets/elements.js?v=20261204"></script>
-<script src="assets/feedstocks.js?v=20261204"></script>
-<script src="assets/speller.js?v=20261204"></script>
-<script src="assets/chem.js?v=20261204"></script>
-<script src="assets/brand-icon-data.js?v=20261204"></script>
-<script src="assets/export.js?v=20261204"></script>
-<script src="assets/app.js?v=20261204"></script>
+<script src="assets/elements.js?v=20261205"></script>
+<script src="assets/feedstocks.js?v=20261205"></script>
+<script src="assets/speller.js?v=20261205"></script>
+<script src="assets/chem.js?v=20261205"></script>
+<script src="assets/brand-icon-data.js?v=20261205"></script>
+<script src="assets/export.js?v=20261205"></script>
+<script src="assets/app.js?v=20261205"></script>
 </body>
 </html>
